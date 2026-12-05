@@ -195,6 +195,18 @@ graph, coverage and the planner/worker split. buglight is an independent
 implementation with its own code, schema, prompts and names; no ARTEX source
 is included.
 
+## Disclaimer
+
+buglight is a tool for **authorized security testing only** — against systems you
+own or have explicit permission to test (for example, within a bug bounty
+program's defined scope). You alone are responsible for how you use it and for
+complying with all applicable laws.
+
+The author and contributors provide buglight "as is", without warranty, and
+accept **no liability or responsibility** for any misuse, damage, or unlawful
+activity carried out with it. Using it to access or attack systems without
+authorization is solely your responsibility.
+
 ## License
 
 **AGPL-3.0-only** — see [LICENSE](LICENSE). Free software with a network
