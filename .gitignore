@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+web/node_modules/
+
+# test/coverage artifacts
+.coverage
+htmlcov/

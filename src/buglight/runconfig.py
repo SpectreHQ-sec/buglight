@@ -1,0 +1,137 @@
+"""Run settings: how the last tour was dialed, kept per project.
+
+The engine panel used to forget everything on reload and fall back to
+hard-coded defaults, so a program tuned to ``stealth`` and ``cheap`` silently
+started its next tour on ``balanced`` and ``default``. The dial now lives in
+``<project>/.buglight/run.toml``: the UI writes it on every change and on
+start, ``buglight run`` reads it for any flag not given. No secrets here —
+the model is a nick into the project's ``config.toml``, never a key.
+
+A missing file is the defaults. A malformed one is an error naming the file:
+a typo must not quietly turn a stealth program into an aggressive one.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import tomllib
+from dataclasses import asdict, dataclass, fields, replace
+from pathlib import Path
+
+from .config import ConfigError
+from .egress import Governor
+
+RUN_FILE = "run.toml"  # inside <project>/.buglight/
+
+NOISE_PROFILES = tuple(Governor.PROFILES)  # the governor owns the names
+
+# a nick, or a failover chain of nicks: what build_llm takes
+_LLM = re.compile(r"[\w.-]+(,[\w.-]+)*")
+
+
+@dataclass(frozen=True)
+class RunSettings:
+    llm: str = "default"  # [llm.<nick>] or a failover chain 'main,backup'
+    workers: int = 2
+    noise: str = "balanced"
+    budget_tokens: int = 400_000  # per tour
+    turns: int = 24  # per intent
+    intent_seconds: float = 1800.0  # wall clock per intent; 0 disables
+    patrol_seconds: float = 600.0  # planner round even when nothing changed
+    llm_trace: bool = True  # keep the exchange text in llm_call.trace
+
+
+_TYPES = {f.name: f.type for f in fields(RunSettings)}
+
+
+def run_config_path(marker: Path) -> Path:
+    return Path(marker) / RUN_FILE
+
+
+def _coerce(where: str, key: str, value: object) -> object:
+    kind = _TYPES[key]
+    # bool is an int in Python: check it first so `workers = true` is refused
+    if kind == "bool":
+        if isinstance(value, bool):
+            return value
+    elif kind == "int":
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+    elif kind == "float":
+        if isinstance(value, int | float) and not isinstance(value, bool):
+            return float(value)
+    elif isinstance(value, str):
+        return value
+    raise ConfigError(f"{where}: {key} must be {kind}, got {value!r}")
+
+
+def validate(s: RunSettings, where: str = "run settings") -> RunSettings:
+    """The ranges the engine can honestly run with. Refused, not clamped:
+    a clamp would start a tour the human did not dial."""
+    if not _LLM.fullmatch(s.llm):
+        raise ConfigError(f"{where}: llm {s.llm!r} is not a profile nick or chain")
+    if s.noise not in NOISE_PROFILES:
+        raise ConfigError(
+            f"{where}: noise {s.noise!r}; one of {', '.join(NOISE_PROFILES)}"
+        )
+    if s.workers < 1:
+        raise ConfigError(f"{where}: workers must be at least 1")
+    if s.budget_tokens < 1:
+        raise ConfigError(f"{where}: budget_tokens must be positive")
+    if s.turns < 1:
+        raise ConfigError(f"{where}: turns must be at least 1")
+    if s.intent_seconds < 0 or s.patrol_seconds < 0:
+        raise ConfigError(f"{where}: seconds cannot be negative")
+    return s
+
+
+def merge(base: RunSettings, overrides: dict) -> RunSettings:
+    """Apply the keys that are set (None = keep the saved value)."""
+    unknown = set(overrides) - set(_TYPES)
+    if unknown:
+        raise ConfigError(f"run settings: unknown {', '.join(sorted(unknown))}")
+    given = {
+        k: _coerce("run settings", k, v) for k, v in overrides.items() if v is not None
+    }
+    return validate(replace(base, **given))
+
+
+def load(path: Path) -> RunSettings:
+    p = Path(path)
+    if not p.exists():
+        return RunSettings()
+    try:
+        doc = tomllib.loads(p.read_text())
+    except tomllib.TOMLDecodeError as exc:
+        raise ConfigError(f"{p}: {exc}") from exc
+    unknown = set(doc) - set(_TYPES)
+    if unknown:
+        raise ConfigError(f"{p}: unknown {', '.join(sorted(unknown))}")
+    return validate(
+        replace(RunSettings(), **{k: _coerce(str(p), k, v) for k, v in doc.items()}),
+        str(p),
+    )
+
+
+def _toml(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        # tomllib-compatible basic string: escape the two characters that
+        # would end it early
+        return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return repr(value)
+
+
+def save(path: Path, s: RunSettings) -> None:
+    """Atomic replace: a reload racing a write sees the old dial or the new
+    one, never half a file."""
+    p = Path(path)
+    validate(s, str(p))
+    body = "# run settings — written by the engine panel; flags override\n" + "".join(
+        f"{k} = {_toml(v)}\n" for k, v in asdict(s).items()
+    )
+    tmp = p.with_suffix(".toml.tmp")
+    tmp.write_text(body)
+    os.replace(tmp, p)

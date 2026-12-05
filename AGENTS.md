@@ -1,0 +1,181 @@
+# AGENTS.md — how this repository is worked on
+
+These are the conventions the codebase already follows. Read this before
+changing anything; if a change would break one of these, say so instead of
+quietly breaking it. `docs/DESIGN.md` (architecture) and `docs/METHOD.md`
+(the behavioral inventory) are the source of truth for *what* the system does;
+this file is *how* we write it down.
+
+## Language
+
+- Everything stored or shipped is **English**: code, comments, docstrings,
+  prompts, docs, database content, report text, commit messages.
+- Polish is for talking to the human in chat only. It never enters the repo.
+
+## What this project is allowed to be
+
+- One project folder per engagement; the per-project SQLite store is the
+  **single source of truth**. Markdown and reports are generated views
+  rendered from the store on demand — never a second source of truth.
+- **Scope is the consent.** Out of scope is refused before the wire; what is
+  in scope needs no further permission. There is no per-action approval flow.
+- **Every write goes through `buglight/tools.py`.** The engine's tools *are*
+  the MCP tools: one dispatch, one discipline. Never write to the store from
+  a server handler, a CLI command, or an engine path directly.
+- The discipline lives in the tool and the store, **not in prompts**. A rule
+  enforced only by prompt text is not enforced.
+- Things that are human faces — `kill`, scope editing — exist as CLI/UI only.
+  They are deliberately **not** tools and must never become tools.
+- Secrets live in the project's `.buglight/config.toml` (0600) and nowhere
+  else; `~/.config/buglight/config.toml` names the workspace root and nothing
+  more — a project section there is an error, never a fallback. The
+  store keeps fingerprints, never values. No `.env`, no generated secrets,
+  nothing secret in the repo. Accounts are named by identity nick
+  (`identity: "acme-user-a"`): the agent names the account, the egress
+  injects the credential, and no tool result ever carries a secret or a
+  live session cookie.
+- Findings keep their two axes apart: **verification** is the machine's
+  (set only from checked proof), **triage** is the human's. Retests freeze
+  their snapshot and only ever upgrade verification. CVSS is computed from
+  the vector alone — a caller-supplied score is never trusted. Reports carry
+  no remediation advice (the store holds the bug; the fix is the vendor's).
+- No third-party source, prompts, table names, log prefixes or ports copied
+  in — ideas only, never expression. Our names are our own: `node`/`edge`/
+  `anchor`/`coverage`, the port is 8733.
+
+## Model-facing text
+
+- **The reader is a model, not a human.** Every character is paid twice:
+  in the meter and in the reader's context window. Prose that sounds good
+  is waste; "reads nicely" is a defect here.
+- **Tool descriptions are spec**: what the tool does, what its fields mean,
+  what values they take. Two or three short sentences at most. No second
+  person, no encouragement, no narration of the product, no restating a
+  rule a prompt or another tool already states.
+- **The prompt teaches method; the schema states contract** — never both.
+  A rule living in both places is a bug (and a tax on every call).
+- Numbers beat adjectives: `metadata (oldest first, new flagged)` over
+  "returns the metadata, oldest first, with new messages flagged".
+- Pinned by `tests/test_prompts.py::test_model_facing_text_is_dry` (length
+  caps and banned patterns). A description that regresses fails the suite.
+
+## Python style
+
+- **Typing everywhere.** Every function gets parameter and return
+  annotations; use modern syntax (`int | None`, `list[str]`) with
+  `from __future__ import annotations` at the top of each module. The
+  package ships `py.typed` — annotations are part of the public surface.
+- **Docstrings explain why, not what.** Each module opens with a docstring
+  naming the problem the module prevents or the contract it enforces.
+  Comments likewise: the code says *what*, the comment says *why*.
+  `# the difference is why S:C scores are not comparable with S:U ones` —
+  like that.
+- Line length **88**. Lint with `ruff` (`E,F,W,I,UP,B`, config in
+  `pyproject.toml`); `ruff check src tests` must pass before a commit.
+  `tests/**` carries documented `per-file-ignores` — do not widen them.
+- Errors that are "the discipline said no" are `ToolRefused` with a message
+  that says **why** — the refusal text is read by agents and humans.
+- Standard library first; runtime dependencies are `httpx` (the one door
+  out) and `cryptography` (interactsh event envelopes are RSA-OAEP + AES-CTR
+  and stdlib has no AES — the reason this dep exists at all), plus the
+  `serve` extra. A new dependency needs a reason in the commit message.
+
+## Concurrency and the store
+
+- `Store` gives **each thread its own sqlite3 connection** (the `db`
+  property). Never stash `store.db` in a variable across threads or await
+  points that may hop threads — the connection is thread-local by design.
+- Write-then-`commit()` in the same synchronous block. WAL serializes
+  writers; the bug this replaces was a shared connection and nested
+  transactions.
+- Long-lived engine state (`_end_run` and friends) must be **exactly-once**:
+  a later human action must not overwrite what the engine already closed.
+
+## FastAPI
+
+- **Request/response models live at module level.** With
+  `from __future__ import annotations`, a locally declared Pydantic model
+  degrades into query parameters and returns 422 — this has bitten us once.
+- The UI writes where the human may write through the same endpoints and the
+  same dispatch as the CLI (role `operator`). No privileged UI-only path.
+
+## Web UI (`web/`)
+
+- Vite + React + TypeScript, hand-rolled CSS (no Tailwind), `lucide-react`
+  icons. Neutral dark panel style; quiet transitions over flashy ones.
+- Build output goes straight to `src/buglight/web/` and **is committed**:
+  the wheel ships the UI so `pip install` needs no Node.
+- CSS gotchas: a kind badge returns `"badge badge-<color>"` (the base class
+  is load-bearing), buttons are `.button`/`.button small`.
+
+## Tests
+
+- `pytest`; `tests/` mirrors behavior, and each test module's docstring
+  names the contract it pins down. Many tests are one sentence from
+  `docs/METHOD.md` made executable — keep that correspondence.
+- **The suite is green and it stays green.** Run
+  `pytest` (or `uv run --with pytest --with pytest-cov --with httpx
+  --with fastapi --with uvicorn --with 'mcp>=2' -- pytest tests/`) before
+  finishing. Coverage (branch, floor in `pyproject.toml`) is part of the
+  gate: `pytest --cov=buglight --cov-report=term-missing` must stay over
+  the floor — CI runs exactly this.
+- Tests are where the discipline is proven: refusal tests, role gates,
+  retest semantics and CVSS edge cases are not optional coverage.
+- Fixtures are local to the test module that needs them; a `Store` fixture
+  closes the store on teardown.
+
+## Packaging
+
+- Version is **single-sourced** in `src/buglight/__init__.py`
+  (`__version__`, read by hatch) — never edit it in `pyproject.toml`.
+- Build: `python -m build` → wheel + sdist; `twine check dist/*` must pass.
+  The wheel must contain `buglight/schema.sql`, `buglight/py.typed` and
+  `buglight/web/`.
+- After touching packaging, verify in a clean venv: `pip install` the wheel,
+  then `buglight --version`, `buglight init`, `buglight serve` with the UI
+  reachable.
+
+## Commits and publishing
+
+- Imperative subject, body says **why** and what contract changed. Tests and
+  the behavior they pin are one commit together.
+- **Finished work is pushed.** Branch, push, open an MR into `main` with
+  auto-merge (merges when the pipeline is green) — no need to ask. `main`
+  itself is never pushed to directly. The GitLab API token is in
+  `~/.config/buglight/gitlab-token` (never in the repo, never in a log).
+- Tags and PyPI stay the human's call: a merge is not a release.
+
+## Known traps (already paid for)
+
+- The tools array rides the provider's prefix cache (OpenAI-compatible
+  chat calls render tool schemas before the history): a roster that
+  changes inside a conversation re-prices the whole prompt at full input
+  rate. Rosters change between conversations; a visibility gate is only
+  affordable for doors that stay shut for a tour's whole life.
+- Pointer economies that replace content (dedup notes, body extracts)
+  were measured and lost: less content at birth means more rereads later,
+  and a fold that invites a reread turns each reread into the next one.
+  The pointer that survives measurement is an address, not a substitute:
+  a body rides whole up to BODY_LIMIT, a bigger one as its whole head plus
+  where the rest lives, the tail on demand via traffic_get(id, offset),
+  and the cut is made at insertion — never by rewriting history.
+- The optional local filter ([tool_filter] in config) cuts noise from
+  target-sourced tool output at birth. Cut-only is mechanical, not
+  promised: fragments verify verbatim against the source or the result
+  rides whole; an empty keep is the honest maximal cut — the body goes to
+  one marker carrying the address of the full record. traffic_get — the
+  address door — is never filtered. A filter that only ever fails towards
+  more content cannot repeat the pointer loss above.
+- `pkill -f` on a pattern that appears in the shell's own command line kills
+  the shell. Split kill and start into separate calls or use a bracket
+  pattern like `buglight serv[e]`.
+- `GET /mcp` hangs (SSE endpoint). POST JSON-RPC to test MCP.
+- Processes that must outlive the shell: `setsid nohup ... &`.
+- Tool names change late: the store schema is migrated **in place**
+  (`Store._migrate`), old rows are preserved, and both shapes of a query
+  result stay supported until the UI is rebuilt.
+- Green locally, red in CI is dependency drift until proven otherwise: the
+  local venv froze what the day installed, CI resolves PyPI fresh. Diff the
+  resolved versions first — a scratch venv with `pip install -e ".[dev]"`
+  reproduces CI exactly (fastapi 0.165 × opentelemetry-api 1.46 broke
+  `get_logger` this way; the pin lives in pyproject).
