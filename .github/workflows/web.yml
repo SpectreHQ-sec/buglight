@@ -2,9 +2,6 @@ name: web
 
 on:
   pull_request:
-    paths:
-      - "web/**"
-      - "src/buglight/web/**"
   workflow_dispatch:
 
 permissions:
