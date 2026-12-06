@@ -11,7 +11,7 @@ this repository - modules, schema, engine loop, tool surface.
 ~/bugbounty/<name>/                   one project = one folder
   config/config.toml                  [access] lists + egress headers (no secrets)
   config/scope.toml                   what may be touched; the consent
-  config/run.toml                     engine dial: model nick, workers, noise, budgets
+  config/run.toml                     engine dial: models per role, workers, noise, budgets
   data/db.sqlite                      the whole store (this schema)
   data/blobs/                         content-addressed bodies
   reports/                            exported submissions
@@ -34,8 +34,9 @@ cannot live in a project, since it is how projects are found), the model roster
 `[oast.<nick>]` (tokens). A credential is pasted once, not per program. The
 project's own `config/config.toml` holds *no credential*: an `[access]` section
 lists, by nick, what this engagement may use (`identities`, `mailboxes`, `oast`),
-plus `[egress.headers]` (not a secret) and `[tool_filter]` (names a global
-`[llm.<nick>]`). Access is deny-by-default - a kind `[access]` does not list is a
+plus `[egress.headers]` (not a secret). Which models run is a dial, not an
+account, so it lives in `run.toml`, not here. Access is deny-by-default - a kind
+`[access]` does not list is a
 kind the project may not use - and the effective config a tool sees is the
 *intersection* of the global accounts with the access-lists, so a reference to
 an account the project may not use is simply absent and the tool's existing "no
@@ -46,11 +47,13 @@ and stays 0600; the store holds fingerprints, never values. A tool holding only
 a store finds the project config from it (`store.path.parent.parent / config`),
 then resolves it against the global accounts.
 
-`run.toml` is the engine dial - model nick (or failover chain), workers, noise
-profile, token/turn/second budgets, patrol, trace. The engine panel saves it on
-every change and on start; `buglight run` takes it for any flag not given and
-never writes it. Missing is the defaults; out of range is refused, never
-clamped. It holds no secrets: the model is a nick into the global roster.
+`run.toml` is the engine dial - the model per role (`planner`, `worker`, each a
+nick or a failover chain), an optional `tool_filter` model, workers, noise
+profile, token/turn/second budgets, patrol, trace. The planner and worker run on
+their own models; the planner's also drives cold-digest compression. The engine
+panel saves it on every change and on start; `buglight run` takes it for any flag
+not given and never writes it. Missing is the defaults; out of range is refused,
+never clamped. It holds no secrets: each model is a nick into the global roster.
 
 ## 2. Two graphs, one anchor table
 

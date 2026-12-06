@@ -78,7 +78,8 @@ COMPACT_ARGS = "[compact: args in the store - the call stands]"
 
 @dataclass
 class EngineConfig:
-    llm_nick: str = "default"
+    planner_nick: str = "default"
+    worker_nick: str = "default"
     workers: int = 2
     noise_profile: str = "balanced"
     budget_tokens: int = 400_000  # per tour
@@ -105,7 +106,8 @@ class Engine:
         project: Project,
         config: EngineConfig | None = None,
         *,
-        llm: LLMClient | None = None,
+        planner_llm: LLMClient | None = None,
+        worker_llm: LLMClient | None = None,
         egress: Egress | None = None,
         oast: OASTPool | None = None,
         result_filter: ToolFilter | None = None,
@@ -113,7 +115,10 @@ class Engine:
         self.project = project
         self.cfg = config or EngineConfig()
         self.store: Store = project.store()
-        self.llm = llm
+        # the planner and worker run on their own models; the planner model also
+        # drives cold-digest compression (it shapes the planner's situation)
+        self.planner_llm = planner_llm
+        self.worker_llm = worker_llm
         self.egress = egress
         self.oast = oast
         self.result_filter = result_filter
@@ -131,7 +136,7 @@ class Engine:
         # wake-up, folding in the background while the budget holds.
         self._compactor = Compactor(
             self.store,
-            llm,
+            planner_llm,
             spend=self._spend,
             log=lambda summary: self._log("decision", summary),
             record=self._record_llm,
@@ -156,7 +161,8 @@ class Engine:
         self._log(
             "decision",
             f"engine started: {self.cfg.workers} workers, "
-            f"llm={self.cfg.llm_nick}, noise={self.cfg.noise_profile}",
+            f"planner={self.cfg.planner_nick}, worker={self.cfg.worker_nick}, "
+            f"noise={self.cfg.noise_profile}",
         )
         self._threads = [
             threading.Thread(target=self._sweeper_loop, name="sweeper", daemon=True),
@@ -187,8 +193,9 @@ class Engine:
         self._compactor.join(timeout=15)  # a fold in flight finishes first
         self._end_run(state)
         self.store.close()
-        if self.llm is not None:
-            self.llm.close()
+        for client in (self.planner_llm, self.worker_llm):
+            if client is not None:
+                client.close()
         if self.result_filter is not None:
             self.result_filter.close()
         if self.egress is not None:
@@ -795,8 +802,11 @@ class Engine:
         trace = None
         if self.cfg.llm_trace:
             trace = json.dumps({"messages": messages}, default=str)[:200_000]
+        # the planner and the worker run on their own models; everything that is
+        # not the planner (the workers) uses the worker model
+        client = self.planner_llm if actor == "planner" else self.worker_llm
         try:
-            reply = self.llm.chat(messages, tools=tools, **kw)
+            reply = client.chat(messages, tools=tools, **kw)
         except Exception as exc:
             self._record_llm(
                 actor, intent_id, time.monotonic() - t0, None, "error", str(exc)[:300]
@@ -827,10 +837,11 @@ class Engine:
         via: str = "",
     ) -> None:
         """Metering must never break the tour: a failed insert is dropped."""
+        client = self.planner_llm if actor == "planner" else self.worker_llm
         model = (
             via
-            or getattr(getattr(self.llm, "profile", None), "model", "")
-            or (self.cfg.llm_nick)
+            or getattr(getattr(client, "profile", None), "model", "")
+            or (self.cfg.planner_nick if actor == "planner" else self.cfg.worker_nick)
         )
         try:
             self.store.db.execute(

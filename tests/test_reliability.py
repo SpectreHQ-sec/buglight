@@ -169,7 +169,8 @@ def make_engine(project, llm, **cfg):
             settle_drain_seconds=5.0,
             **cfg,
         ),
-        llm=llm,
+        planner_llm=llm,
+        worker_llm=llm,
         egress=egress,
     )
 

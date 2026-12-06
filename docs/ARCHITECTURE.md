@@ -71,8 +71,8 @@ flowchart TB
 
   subgraph PROJ["project folder - one per engagement"]
     direction TB
-    C["config/config.toml - no secrets<br/>[access]: identities, mailboxes, oast (by nick)<br/>egress headers, tool_filter"]
-    R["config/run.toml<br/>engine dials: llm, workers, noise,<br/>budget_tokens, turns, seconds, trace"]
+    C["config/config.toml - no secrets<br/>[access]: identities, mailboxes, oast (by nick)<br/>egress headers"]
+    R["config/run.toml<br/>engine dials: planner, worker, tool_filter,<br/>workers, noise, budgets, turns, seconds, trace"]
     S["config/scope.toml<br/>the consent: in / out of scope"]
     DB[("data/db.sqlite<br/>the store")]
     BLOB["data/blobs/<br/>request and response bodies"]

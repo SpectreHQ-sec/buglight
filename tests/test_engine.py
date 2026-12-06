@@ -96,11 +96,36 @@ def make_engine(project, llm, handler=wire(), result_filter=None, rules=None, **
     engine = Engine(
         project,
         EngineConfig(planner_interval=0.05, sweeper_interval=0.05, **cfg),
-        llm=llm,
+        planner_llm=llm,
+        worker_llm=llm,
         egress=egress,
         result_filter=result_filter,
     )
     return engine
+
+
+def test_planner_and_worker_calls_hit_their_own_models(project):
+    """Each role runs on its own client: a planner call goes to planner_llm, a
+    worker call to worker_llm. The routing is by actor, not by prompt-sniffing."""
+
+    class Recorder:
+        def __init__(self, tag):
+            self.tag, self.calls = tag, 0
+
+        def chat(self, messages, tools=None, **kw):
+            self.calls += 1
+            return Reply(content=self.tag, usage=Usage(1, 1), via=self.tag)
+
+        def close(self):
+            pass
+
+    planner, worker = Recorder("P"), Recorder("W")
+    engine = Engine(project, EngineConfig(), planner_llm=planner, worker_llm=worker)
+    msg = [{"role": "user", "content": "x"}]
+    engine._chat(actor="planner", intent_id=None, messages=msg)
+    engine._chat(actor="worker#1", intent_id=None, messages=msg)
+    engine._chat(actor="worker#2", intent_id=None, messages=msg)
+    assert (planner.calls, worker.calls) == (1, 2)
 
 
 def seed_intent(project, summary="probe the id param"):

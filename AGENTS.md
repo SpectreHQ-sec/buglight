@@ -39,7 +39,9 @@ this file is *how* we write it down.
   `[mailbox.*]` (passwords), `[oast.*]` (tokens). A project's
   `config/config.toml` holds **no credentials**: an `[access]` section
   references, by nick, what the engagement may use (`identities`, `mailboxes`,
-  `oast` - lists), plus `[egress.headers]` (not a secret) and `[tool_filter]`.
+  `oast` - lists), plus `[egress.headers]` (not a secret). Which models run
+  (`planner`, `worker`, optional `tool_filter`) is a dial, not an account: it
+  lives in `run.toml` as nicks into the roster, never in `config.toml`.
   **Deny-by-default**: a kind `[access]` does not list is a kind the project
   may not use. The effective config a tool sees is the intersection of the
   global accounts with the project's access-lists, so the gate is enforced by
@@ -183,7 +185,7 @@ this file is *how* we write it down.
   a body rides whole up to BODY_LIMIT, a bigger one as its whole head plus
   where the rest lives, the tail on demand via traffic_get(id, offset),
   and the cut is made at insertion - never by rewriting history.
-- The optional local filter ([tool_filter] in config) cuts noise from
+- The optional local filter (`tool_filter` nick in run.toml) cuts noise from
   target-sourced tool output at birth. Cut-only is mechanical, not
   promised: fragments verify verbatim against the source or the result
   rides whole; an empty keep is the honest maximal cut - the body goes to

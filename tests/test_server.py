@@ -16,6 +16,7 @@ def app(tmp_path, monkeypatch):
     gconf = tmp_path / "global.toml"
     gconf.write_text(
         f'[workspace]\nroot = "{tmp_path}"\n\n'
+        "[llm.default]\nmodel = 'd'\nbase_url = 'http://127.0.0.1:1/v1'\n\n"
         "[llm.cheap]\nmodel = 'm'\napi_key = 'sk-secret-1'\n"
         "base_url = 'http://127.0.0.1:1/v1'\n\n"
         "[llm.local]\nmodel = 'q'\nbase_url = 'http://127.0.0.1:1/v1'\n"
@@ -276,25 +277,9 @@ def test_scope_edit_is_validated_and_lands_at_once(client):
     assert r.json()["in_scope"] is True
 
 
-def test_engine_unknown_profile_is_400(client, monkeypatch):
-    from buglight import config as config_mod
-
-    monkeypatch.setattr(
-        config_mod,
-        "load",
-        lambda *a, **k: type(
-            "C",
-            (),
-            {
-                "llm": {},
-                "identities": {},
-                "egress_headers": {},
-                "tool_filter": None,
-                "oast": {},
-            },
-        )(),
-    )
-    r = client.post("/api/projects/acme/engine/start", json={"llm": "nope"})
+def test_engine_unknown_profile_is_400(client):
+    # a model nick not in the global roster is refused before the tour starts
+    r = client.post("/api/projects/acme/engine/start", json={"planner": "nope"})
     assert r.status_code == 400
 
 
@@ -315,7 +300,8 @@ def test_engine_lifecycle(client, monkeypatch):
 
     # "cheap" is a model from the global roster (set up in the app fixture)
     r = client.post(
-        "/api/projects/acme/engine/start", json={"llm": "cheap", "workers": 1}
+        "/api/projects/acme/engine/start",
+        json={"planner": "cheap", "worker": "cheap", "workers": 1},
     )
     assert r.status_code == 200 and r.json()["run_id"] > 0
     assert client.get("/api/projects/acme/engine").json()["running"] is True
@@ -334,12 +320,12 @@ def test_engine_start_resolves_the_model_against_the_global_roster(client, tmp_p
     a 400 naming the global file. A broken PROJECT config (identities, headers)
     is a 400 naming that file instead."""
     gconf = tmp_path / "global.toml"
-    r = client.post("/api/projects/acme/engine/start", json={"llm": "default"})
+    r = client.post("/api/projects/acme/engine/start", json={"planner": "nope"})
     assert r.status_code == 400
-    assert "default" in r.json()["detail"] and str(gconf) in r.json()["detail"]
+    assert "nope" in r.json()["detail"] and str(gconf) in r.json()["detail"]
     cfgp = tmp_path / "acme" / "config" / "config.toml"
     cfgp.write_text("[identity.a\n")  # broken project config: a 400, never a guess
-    r = client.post("/api/projects/acme/engine/start", json={"llm": "local"})
+    r = client.post("/api/projects/acme/engine/start", json={"planner": "local"})
     assert r.status_code == 400 and str(cfgp) in r.json()["detail"]
 
 
@@ -350,13 +336,13 @@ def test_run_config_is_saved_per_project_and_survives_a_reload(client, tmp_path)
     names only, never secrets."""
     r = client.get("/api/projects/acme/run-config").json()
     assert r["settings"]["noise"] == "balanced"
-    assert r["llm_profiles"] == ["cheap", "local"]
+    assert r["llm_profiles"] == ["cheap", "default", "local"]
     assert "stealth" in r["noise_profiles"]
     assert "sk-secret-1" not in json.dumps(r)
 
     put = client.put(
         "/api/projects/acme/run-config",
-        json={"llm": "cheap", "noise": "stealth", "budget_tokens": 900_000},
+        json={"planner": "cheap", "noise": "stealth", "budget_tokens": 900_000},
     )
     assert put.status_code == 200
     assert (
@@ -371,7 +357,7 @@ def test_run_config_is_saved_per_project_and_survives_a_reload(client, tmp_path)
     assert bad.status_code == 400 and "loud" in bad.json()["detail"]
 
     s = client.get("/api/projects/acme/run-config").json()["settings"]
-    assert (s["llm"], s["noise"], s["budget_tokens"], s["workers"]) == (
+    assert (s["planner"], s["noise"], s["budget_tokens"], s["workers"]) == (
         "cheap",
         "stealth",
         900_000,
@@ -384,7 +370,7 @@ def test_run_config_surfaces_a_broken_project_config(client, tmp_path):
     # surfaced as a warning naming that file
     (tmp_path / "acme" / "config" / "config.toml").write_text("[identity.a\n")
     r = client.get("/api/projects/acme/run-config").json()
-    assert r["llm_profiles"] == ["cheap", "local"]
+    assert r["llm_profiles"] == ["cheap", "default", "local"]
     assert "config.toml" in r["config_error"]
     (tmp_path / "acme" / "config" / "run.toml").write_text("workers = 'x'\n")
     assert client.get("/api/projects/acme/run-config").status_code == 400
@@ -406,9 +392,12 @@ def test_engine_start_uses_and_saves_the_dial(client, tmp_path, monkeypatch):
 
     monkeypatch.setattr("buglight.llm.LLMClient", FakeLLM)
     # "cheap" is a model from the global roster (set up in the app fixture)
-    client.put("/api/projects/acme/run-config", json={"llm": "cheap", "workers": 1})
+    client.put(
+        "/api/projects/acme/run-config",
+        json={"planner": "cheap", "worker": "cheap", "workers": 1},
+    )
     r = client.post("/api/projects/acme/engine/start", json={})
-    assert r.status_code == 200 and r.json()["llm"] == "cheap"
+    assert r.status_code == 200 and r.json()["planner"] == "cheap"
     client.post("/api/projects/acme/engine/stop")
 
     bad = client.post("/api/projects/acme/engine/start", json={"noise": "loud"})
@@ -419,4 +408,4 @@ def test_engine_start_uses_and_saves_the_dial(client, tmp_path, monkeypatch):
     assert r.status_code == 200
     client.post("/api/projects/acme/engine/stop")
     s = client.get("/api/projects/acme/run-config").json()["settings"]
-    assert (s["llm"], s["noise"]) == ("cheap", "stealth")
+    assert (s["planner"], s["noise"]) == ("cheap", "stealth")

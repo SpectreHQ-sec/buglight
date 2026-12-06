@@ -8,7 +8,6 @@ import json
 
 import pytest
 
-from buglight.config import Config, ToolFilterConfig
 from buglight.llm import Reply
 from buglight.tool_filter import ToolFilter, build
 
@@ -113,29 +112,24 @@ def test_code_fences_are_tolerated():
     assert "ERROR: syntax error" in f.apply(SRC, where="x")
 
 
-# ------------------------------------------------------- the config switch
+# ------------------------------------------------------- the run-dial switch
 
 
-def cfg(**kw):
-    return Config(path="x", **kw)
-
-
-def test_no_section_means_no_filter():
-    assert build(cfg(), {}) is None
+def test_no_nick_means_no_filter():
+    assert build("", 1500, {}) is None
 
 
 def test_build_wires_the_profile_and_the_dial():
     from buglight.config import LLMProfile
 
-    # the model nick resolves against the global roster, not the project config
+    # the nick resolves against the global roster; the dial comes from run.toml
     roster = {"local": LLMProfile(nick="local", model="qwen3", base_url="http://x/v1")}
-    c = cfg(tool_filter=ToolFilterConfig(llm="local", min_chars=7))
-    f = build(c, roster)
+    f = build("local", 7, roster)
     assert f.min_chars == 7
     assert f.llm.profile.model == "qwen3"
     f.close()
 
 
 def test_build_names_the_known_profiles_on_a_typo():
-    with pytest.raises(ValueError, match="tool_filter.llm"):
-        build(cfg(tool_filter=ToolFilterConfig(llm="nope")), {})
+    with pytest.raises(ValueError, match="not in the roster"):
+        build("nope", 1500, {})
