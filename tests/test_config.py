@@ -25,7 +25,6 @@ def test_missing_files_give_defaults(tmp_path):
     assert access.mailboxes == frozenset()
     assert access.oast == frozenset()
     assert access.egress_headers == {}
-    assert access.tool_filter is None
     ws = config_mod.load_workspace(tmp_path / "nope.toml")
     assert ws.root == Path("~/bugbounty").expanduser()
     assert (ws.llm, ws.identities, ws.mailboxes, ws.oast) == ({}, {}, {}, {})
@@ -104,12 +103,11 @@ def test_env_override_names_the_workspace(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("section", config_mod.PROJECT_SECTIONS)
 def test_global_file_refuses_project_sections(tmp_path, section):
-    """An [access]/[egress]/[tool_filter] in the shared file has nothing to
-    scope: it is a mistake naming the project file."""
+    """An [access]/[egress] in the shared file has nothing to scope: it is a
+    mistake naming the project file."""
     p = tmp_path / "global.toml"
     body = {
         "egress": "[egress.headers]\nUser-Agent = 'x'\n",
-        "tool_filter": "[tool_filter]\nllm = 'local'\n",
         "access": "[access]\nidentities = []\n",
     }[section]
     p.write_text(f'[workspace]\nroot = "/tmp/bb"\n\n{body}')
@@ -157,7 +155,6 @@ def test_init_writes_a_private_inert_template(tmp_path):
         {},
         {},
     )
-    assert cfg.tool_filter is None
 
     proj.config_path.write_text("[egress.headers]\nUser-Agent = 'hackerone/me'\n")
     project_mod.init_project("acme", tmp_path)  # idempotent
@@ -189,26 +186,13 @@ def test_egress_header_values_must_be_strings(tmp_path):
         config_mod.load(p)
 
 
-# ---------------------------------------------------- [tool_filter] switch
+# ---------------------------------------------------- tool_filter moved to run
 
 
-def test_tool_filter_section_is_the_switch(tmp_path):
-    """Absent, the feature does not exist. Present, it is on with its dial; the
-    model it names is an [llm.<nick>] from the global roster (resolved later)."""
-    p = tmp_path / "config.toml"
-    p.write_text("[egress.headers]\nUser-Agent = 'x'\n")
-    assert config_mod.load(p).tool_filter is None
-
-    p.write_text('[tool_filter]\nllm = "local"\nmin_chars = 900\n')
-    tf = config_mod.load(p).tool_filter
-    assert tf.llm == "local"
-    assert tf.min_chars == 900
-
-
-def test_tool_filter_defaults_and_needs_its_model(tmp_path):
+def test_tool_filter_in_a_project_file_is_refused_as_moved(tmp_path):
+    """The filter is a run dial now, not a config section: a leftover
+    [tool_filter] in config.toml names the move instead of being ignored."""
     p = tmp_path / "config.toml"
     p.write_text('[tool_filter]\nllm = "local"\n')
-    assert config_mod.load(p).tool_filter.min_chars == 1500
-    p.write_text("[tool_filter]\nmin_chars = 900\n")
-    with pytest.raises(ValueError, match="tool_filter.llm"):
+    with pytest.raises(config_mod.ConfigError, match=r"moved to run\.toml"):
         config_mod.load(p)

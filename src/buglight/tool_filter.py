@@ -2,8 +2,8 @@
 target-sourced tool output at birth.
 
 Tool output is the workbench's biggest recurring cost, and much of it is
-page chrome a security review never needs. When a [tool_filter] section
-names a local model, every fresh http_request body passes through it
+page chrome a security review never needs. When run.toml names a
+``tool_filter`` model, every fresh http_request body passes through it
 before the analyst sees it.
 
 The contract is cut-only, never rewrite - and it is enforced mechanically,
@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-from .config import Config, LLMProfile
+from .config import LLMProfile
 from .llm import LLMClient
 
 FILTER_SYSTEM = """\
@@ -123,16 +123,15 @@ def _assemble(text: str, frags: list[str], where: str) -> str | None:
     return "".join(parts)
 
 
-def build(cfg: Config, roster: dict[str, LLMProfile]) -> ToolFilter | None:
-    """The feature IS the config key: no [tool_filter] section, no filter. The
-    model it names is resolved against the global roster (``Workspace.llm``)."""
-    spec = cfg.tool_filter
-    if spec is None:
+def build(
+    nick: str, min_chars: int, roster: dict[str, LLMProfile]
+) -> ToolFilter | None:
+    """The run dial IS the switch: no ``tool_filter`` nick, no filter. The nick
+    is resolved against the global roster (``Workspace.llm``)."""
+    if not nick:
         return None
-    profile = roster.get(spec.llm)
+    profile = roster.get(nick)
     if profile is None:
         known = ", ".join(sorted(roster)) or "none configured"
-        raise ValueError(f"tool_filter.llm {spec.llm!r} not in config (known: {known})")
-    return ToolFilter(
-        LLMClient(profile, timeout=FILTER_TIMEOUT), min_chars=spec.min_chars
-    )
+        raise ValueError(f"tool_filter {nick!r} not in the roster (known: {known})")
+    return ToolFilter(LLMClient(profile, timeout=FILTER_TIMEOUT), min_chars=min_chars)

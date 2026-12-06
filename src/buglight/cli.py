@@ -77,10 +77,17 @@ def main(argv: list[str] | None = None) -> int:
     # every dial defaults to None = the project's config/run.toml (what the
     # engine panel last saved), falling back to runconfig.RunSettings
     p_run.add_argument(
-        "--llm",
+        "--planner",
         default=None,
-        help="llm profile nick from the global ~/.config/buglight/config.toml; "
-        "a comma chain (main,backup) is a failover pool in that order",
+        help="planner model: a nick from the global ~/.config/buglight/config.toml "
+        "(a comma chain main,backup is a failover pool in that order)",
+    )
+    p_run.add_argument("--worker", default=None, help="worker model nick or chain")
+    p_run.add_argument(
+        "--tool-filter",
+        dest="tool_filter",
+        default=None,
+        help="model nick that filters tool output ('' disables it)",
     )
     p_run.add_argument("--workers", type=int, default=None)
     p_run.add_argument("--noise", default=None, choices=list(NOISE_PROFILES))
@@ -232,7 +239,9 @@ def cmd_run(args: argparse.Namespace) -> int:
     rs = runconfig.merge(
         proj.run_settings(),
         {
-            "llm": args.llm,
+            "planner": args.planner,
+            "worker": args.worker,
+            "tool_filter": args.tool_filter,
             "workers": args.workers,
             "noise": args.noise,
             "budget_tokens": args.budget_tokens,
@@ -245,15 +254,15 @@ def cmd_run(args: argparse.Namespace) -> int:
     cfg = proj.config()
     roster = config_mod.load_workspace().llm  # the model roster is global
     try:
-        # one nick, or a comma chain 'main,backup' = failover order
-        llm = build_llm(rs.llm, roster)
-        # the optional local filter on tool output; None when the
-        # config carries no [tool_filter] section
+        # each role has its own model; a nick or a comma chain 'main,backup'
+        planner_llm = build_llm(rs.planner, roster)
+        worker_llm = build_llm(rs.worker, roster)
+        # the optional tool-output filter; None when run.toml names no model
         from .tool_filter import build as build_filter
 
-        result_filter = build_filter(cfg, roster)
+        result_filter = build_filter(rs.tool_filter, rs.tool_filter_min_chars, roster)
     except ValueError as exc:
-        print(f"{exc} in {proj.config_path}", file=sys.stderr)
+        print(f"{exc} in {config_mod.config_path()}", file=sys.stderr)
         return 2
 
     egress = Egress(
@@ -267,7 +276,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     engine = Engine(
         proj,
         EngineConfig(
-            llm_nick=rs.llm,
+            planner_nick=rs.planner,
+            worker_nick=rs.worker,
             workers=rs.workers,
             noise_profile=rs.noise,
             budget_tokens=rs.budget_tokens,
@@ -276,7 +286,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             planner_patrol_seconds=rs.patrol_seconds,
             llm_trace=rs.llm_trace,
         ),
-        llm=llm,
+        planner_llm=planner_llm,
+        worker_llm=worker_llm,
         egress=egress,
         oast=pool_for(cfg),
         result_filter=result_filter,
@@ -284,8 +295,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     run_id = engine.start()
     print(
         f"engine run #{run_id} on {proj.name} "
-        f"(llm={rs.llm}, workers={rs.workers}, noise={rs.noise}) - "
-        f"ctrl-c stops the tour"
+        f"(planner={rs.planner}, worker={rs.worker}, workers={rs.workers}, "
+        f"noise={rs.noise}) - ctrl-c stops the tour"
     )
     try:
         while True:

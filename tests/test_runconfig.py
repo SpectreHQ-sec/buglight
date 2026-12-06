@@ -19,7 +19,10 @@ def test_missing_file_is_the_defaults(tmp_path):
 def test_save_round_trips(tmp_path):
     p = tmp_path / "run.toml"
     rs = runconfig.RunSettings(
-        llm="cheap,default",
+        planner="default",
+        worker="cheap,default",
+        tool_filter="local",
+        tool_filter_min_chars=900,
         workers=3,
         noise="stealth",
         budget_tokens=1_000_000,
@@ -35,9 +38,9 @@ def test_save_round_trips(tmp_path):
 
 def test_merge_keeps_what_is_not_given():
     """None means 'the saved value' - a partial start never resets the dial."""
-    base = runconfig.RunSettings(noise="stealth", llm="cheap")
+    base = runconfig.RunSettings(noise="stealth", planner="cheap")
     out = runconfig.merge(base, {"workers": 4, "noise": None, "llm_trace": False})
-    assert (out.noise, out.llm, out.workers, out.llm_trace) == (
+    assert (out.noise, out.planner, out.workers, out.llm_trace) == (
         "stealth",
         "cheap",
         4,
@@ -54,8 +57,11 @@ def test_merge_keeps_what_is_not_given():
         ({"turns": 0}, "turns"),
         ({"budget_tokens": 0}, "budget_tokens"),
         ({"intent_seconds": -1}, "negative"),
-        ({"llm": "a b"}, "not a profile nick"),
-        ({"llm": ""}, "not a profile nick"),
+        ({"planner": "a b"}, "not a profile nick"),
+        ({"planner": ""}, "not a profile nick"),
+        ({"worker": "a,"}, "not a profile nick"),
+        ({"tool_filter": "a,b"}, "not a profile nick"),
+        ({"tool_filter_min_chars": 0}, "tool_filter_min_chars"),
         ({"workers": True}, "workers must be int"),
         ({"workers": "2"}, "workers must be int"),
         ({"llm_trace": 1}, "llm_trace must be bool"),

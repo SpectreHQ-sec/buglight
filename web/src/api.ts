@@ -233,7 +233,10 @@ export interface ReportRow {
 
 /** The engine dial, saved per project in config/run.toml. */
 export interface RunSettings {
-  llm: string;
+  planner: string;
+  worker: string;
+  tool_filter: string;
+  tool_filter_min_chars: number;
   workers: number;
   noise: string;
   budget_tokens: number;

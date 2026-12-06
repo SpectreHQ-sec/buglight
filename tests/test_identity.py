@@ -320,7 +320,9 @@ def test_tool_result_never_holds_the_session_cookie(tmp_path):
         blob_dir=project.blobs_path,
         identities={"acme-a": ident},
     )
-    engine = Engine(project, EngineConfig(), llm=None, egress=egress)
+    engine = Engine(
+        project, EngineConfig(), planner_llm=None, worker_llm=None, egress=egress
+    )
     ctx = WriteContext(store=store, actor="worker", role="worker")
     tc = SimpleNamespace(
         name="http_request",

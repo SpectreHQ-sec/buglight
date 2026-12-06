@@ -11,9 +11,9 @@ credential is pasted once, not per program.
 A project does not hold credentials. Its ``<project>/config/config.toml`` only
 *references* what the engagement may use, by nick, in an ``[access]`` section:
 ``identities``, ``mailboxes`` and ``oast`` are lists of names into the global
-roster. Plus two things that are the project's own and carry no secret:
-``[egress.headers]`` (researcher identification on the wire) and
-``[tool_filter]`` (which names a global ``[llm.<nick>]``).
+roster. Plus ``[egress.headers]`` (researcher identification on the wire) - the
+project's own, and no secret. Which models the engine runs (planner, worker,
+tool filter) is a dial, not an account: it lives in ``run.toml``, not here.
 
 Access is **deny-by-default**: a kind the ``[access]`` section does not list is
 a kind the project may not use, the same way scope refuses anything it does not
@@ -39,9 +39,9 @@ On-disk layout of a project (no hidden folder)::
 
     <project>/
       config/
-        config.toml    # [access] lists + [egress.headers] + [tool_filter]
+        config.toml    # [access] lists + [egress.headers]
         scope.toml     # the consent
-        run.toml       # the engine dial
+        run.toml       # the engine dial (incl. which models run each role)
       data/
         db.sqlite      # the store - the single source of truth
         blobs/         # content-addressed bodies
@@ -84,10 +84,6 @@ Project shape (``<project>/config/config.toml``)::
     [egress.headers]                # optional: rides on EVERY request sent
     User-Agent = "hackerone/yourname"
 
-    [tool_filter]                   # optional: a local model cuts tool-output noise
-    llm = "local"                   # an [llm.<nick>] from the global roster
-    min_chars = 1500
-
 The global path can be overridden with $BUGLIGHT_CONFIG (used by tests and by
 anyone keeping config elsewhere). A missing file, global or project, is not an
 error: a project with no ``[access]`` simply may use nothing, and a missing
@@ -124,16 +120,6 @@ class Identity:
     email: str = ""  # where this identity's mail arrives (login when it is an address)
     mailbox: str = ""  # which [mailbox.<nick>] reads that mail
     data: dict = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class ToolFilterConfig:
-    """The local noise filter's switch and dial. The section's presence IS
-    the switch: absent, every result rides as it always has. ``llm`` names an
-    [llm.<nick>] from the global roster."""
-
-    llm: str = ""  # which global [llm.<nick>] runs the filter
-    min_chars: int = 1500  # below this a result rides unfiltered
 
 
 @dataclass(frozen=True)
@@ -194,7 +180,6 @@ class ProjectAccess:
     mailboxes: frozenset[str] = field(default_factory=frozenset)
     oast: frozenset[str] = field(default_factory=frozenset)
     egress_headers: dict[str, str] = field(default_factory=dict)
-    tool_filter: ToolFilterConfig | None = None
 
 
 @dataclass(frozen=True)
@@ -211,8 +196,6 @@ class Config:
     # headers every egress request carries, whatever the model asks for:
     # researcher identification some programs want (or demand) on the wire
     egress_headers: dict[str, str] = field(default_factory=dict)
-    # the optional local filter on target-sourced tool output; None = off
-    tool_filter: ToolFilterConfig | None = None
 
 
 CONFIG_DIR = "config"  # the project's visible config folder
@@ -221,7 +204,7 @@ CONFIG_FILE = "config.toml"  # inside <project>/config/
 # the sections the global file owns (refused in a project file)
 GLOBAL_SECTIONS = ("workspace", "llm", "identity", "mailbox", "oast")
 # the sections a project owns (refused in the global file)
-PROJECT_SECTIONS = ("access", "egress", "tool_filter")
+PROJECT_SECTIONS = ("access", "egress")
 
 GLOBAL_TEMPLATE = """\
 # ~/.config/buglight/config.toml - every account and key, shared across
@@ -269,10 +252,9 @@ PROJECT_TEMPLATE = """\
 
 # [egress.headers]                  # rides on EVERY request sent (not a secret)
 # User-Agent = "hackerone/yourname" # researcher identification the program asks for
-
-# [tool_filter]                     # a local model cuts noise from tool output
-# llm = "local"                     # an [llm.<nick>] from the GLOBAL roster
-# min_chars = 1500
+#
+# Which models run (planner, worker, tool filter) is a dial, not an account:
+# set it in config/run.toml, not here.
 """
 
 
@@ -433,19 +415,12 @@ def load(path: Path) -> ProjectAccess:
             raise ConfigError(f"{p}: egress.headers.{name}: value must be a string")
         egress_headers[str(name)] = value
 
-    # [tool_filter] is the switch: present, a local model cuts noise out of
-    # target-sourced tool output at birth; absent, nothing changes anywhere
-    tool_filter: ToolFilterConfig | None = None
+    # the tool filter is a dial, not a project section any more: it moved to
+    # run.toml. Name the move rather than silently ignore a stale section.
     if "tool_filter" in doc:
-        raw = doc["tool_filter"]
-        llm_nick = str(raw.get("llm", ""))
-        if not llm_nick:
-            raise ConfigError(
-                f"{p}: tool_filter.llm is required - which [llm.<nick>] runs the filter"
-            )
-        tool_filter = ToolFilterConfig(
-            llm=llm_nick,
-            min_chars=int(raw.get("min_chars", 1500)),
+        raise ConfigError(
+            f'{p}: [tool_filter] moved to run.toml - set tool_filter = "<nick>" '
+            "(and tool_filter_min_chars) in config/run.toml"
         )
 
     return ProjectAccess(
@@ -454,7 +429,6 @@ def load(path: Path) -> ProjectAccess:
         mailboxes=mailboxes,
         oast=oast,
         egress_headers=egress_headers,
-        tool_filter=tool_filter,
     )
 
 
@@ -470,5 +444,4 @@ def resolve(access: ProjectAccess, ws: Workspace) -> Config:
         mailboxes={n: ws.mailboxes[n] for n in access.mailboxes if n in ws.mailboxes},
         oast={n: ws.oast[n] for n in access.oast if n in ws.oast},
         egress_headers=access.egress_headers,
-        tool_filter=access.tool_filter,
     )

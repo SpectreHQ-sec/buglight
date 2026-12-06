@@ -139,20 +139,28 @@ oast = ["default"]             # names into the global [oast.*]
 
 [egress.headers]               # rides on every request this project sends
 User-Agent = "hackerone/yourname"
-
-[tool_filter]                  # optional: a local model cuts tool-output noise
-llm = "local"                  # names an [llm.<nick>] from the global roster
 ```
 
 Secrets live only in the global file, 0600; the store keeps fingerprints, never
 values. A project may touch only the accounts its `[access]` lists (deny-by-
 default) and only the scope `scope.toml` allows.
 
+Which models run is a dial, not an account, so it lives in `config/run.toml`
+(nicks into the global roster):
+
+```toml
+planner = "default"            # the planner's model (nick or chain "a,b")
+worker  = "cheap"              # the worker's model
+tool_filter = "local"          # optional; filters tool-output, unset = off
+# tool_filter_min_chars = 1500
+```
+
 ## The store
 
 One folder per project, two subfolders: `config/` holds the files you edit -
-`config.toml` (identities, headers), `scope.toml` (the consent), `run.toml` (the
-engine dial the panel last saved; `buglight run` flags override it) - and `data/`
+`config.toml` (access + headers), `scope.toml` (the consent), `run.toml` (the
+engine dial - models per role, budgets - the panel last saved; `buglight run`
+flags override it) - and `data/`
 holds `db.sqlite` (WAL) and `blobs/`. The SQLite file is the single source of
 truth; markdown and reports are generated views rendered from it on demand.
 

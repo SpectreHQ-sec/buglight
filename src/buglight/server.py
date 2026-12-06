@@ -54,7 +54,10 @@ class ScopeIn(BaseModel):
 class EngineIn(BaseModel):
     # None = the project's saved run.toml value (defaults when never saved):
     # a partial body never resets what the human dialed last time
-    llm: str | None = None
+    planner: str | None = None
+    worker: str | None = None
+    tool_filter: str | None = None
+    tool_filter_min_chars: int | None = None
     workers: int | None = None
     noise: str | None = None
     budget_tokens: int | None = None
@@ -338,21 +341,23 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
             raise HTTPException(400, str(exc)) from exc  # names its own file
         from . import config as config_mod
 
-        # the model roster is global; a bad nick names the global file
+        # the models are nicks into the global roster; a bad nick names the
+        # global file (planner, worker and the tool filter all resolve there)
         try:
             roster = config_mod.load_workspace().llm
-            # one nick, or a comma chain = failover pool in that order
-            llm = build_llm(rs.llm, roster)
-        except ValueError as exc:
-            raise HTTPException(400, f"{exc} in {config_mod.config_path()}") from exc
-        # identities, headers and the tool filter are the project's own
-        try:
-            cfg = proj.config()
-            # the optional local filter on tool output; None when the
-            # config carries no [tool_filter] section
             from .tool_filter import build as build_filter
 
-            result_filter = build_filter(cfg, roster)
+            planner_llm = build_llm(rs.planner, roster)
+            worker_llm = build_llm(rs.worker, roster)
+            # the optional tool-output filter; None when run.toml names no model
+            result_filter = build_filter(
+                rs.tool_filter, rs.tool_filter_min_chars, roster
+            )
+        except ValueError as exc:
+            raise HTTPException(400, f"{exc} in {config_mod.config_path()}") from exc
+        # identities and headers are the project's own
+        try:
+            cfg = proj.config()
         except ValueError as exc:
             raise HTTPException(400, f"{exc} in {proj.config_path}") from exc
         egress = Egress(
@@ -366,7 +371,8 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
         engine = Engine(
             proj,
             EngineConfig(
-                llm_nick=rs.llm,
+                planner_nick=rs.planner,
+                worker_nick=rs.worker,
                 workers=rs.workers,
                 noise_profile=rs.noise,
                 budget_tokens=rs.budget_tokens,
@@ -375,7 +381,8 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
                 planner_patrol_seconds=rs.patrol_seconds,
                 llm_trace=rs.llm_trace,
             ),
-            llm=llm,
+            planner_llm=planner_llm,
+            worker_llm=worker_llm,
             egress=egress,
             oast=pool_for(cfg),
             result_filter=result_filter,
@@ -383,7 +390,12 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
         run_id = engine.start()
         engines[name] = engine
         runconfig.save(proj.run_config_path, rs)  # what started is what stays
-        return {"run_id": run_id, "llm": rs.llm, "workers": rs.workers}
+        return {
+            "run_id": run_id,
+            "planner": rs.planner,
+            "worker": rs.worker,
+            "workers": rs.workers,
+        }
 
     @app.get("/api/projects/{name}/run-config")
     def run_config_get(name: str):

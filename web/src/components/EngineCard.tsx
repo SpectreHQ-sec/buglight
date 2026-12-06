@@ -106,13 +106,41 @@ export default function EngineCard({ project }: { project: string }) {
       </div>
       {!status?.running && rc && (
         <div className="cfg">
-          <span className="dim">model:</span>
-          <select value={rc.settings.llm} onChange={(e) => set("llm", e.target.value)}>
-            {/* the saved nick stays selectable even if the config lost it:
+          <span className="dim">planner model:</span>
+          <select
+            value={rc.settings.planner}
+            onChange={(e) => set("planner", e.target.value)}
+          >
+            {/* the saved nick stays selectable even if the roster lost it:
                 start then refuses with the reason instead of a blank select */}
-            {Array.from(new Set([...rc.llm_profiles, rc.settings.llm])).map((n) => (
+            {Array.from(new Set([...rc.llm_profiles, rc.settings.planner])).map((n) => (
               <option key={n} value={n}>
                 {n}
+              </option>
+            ))}
+          </select>
+          <span className="dim">worker model:</span>
+          <select
+            value={rc.settings.worker}
+            onChange={(e) => set("worker", e.target.value)}
+          >
+            {Array.from(new Set([...rc.llm_profiles, rc.settings.worker])).map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+          <span className="dim">tool filter:</span>
+          <select
+            value={rc.settings.tool_filter}
+            onChange={(e) => set("tool_filter", e.target.value)}
+          >
+            {/* empty = no filter; the local-model nick turns it on */}
+            {Array.from(
+              new Set(["", ...rc.llm_profiles, rc.settings.tool_filter]),
+            ).map((n) => (
+              <option key={n} value={n}>
+                {n === "" ? "(off)" : n}
               </option>
             ))}
           </select>

@@ -28,6 +28,8 @@ NOISE_PROFILES = tuple(Governor.PROFILES)  # the governor owns the names
 
 # a nick, or a failover chain of nicks: what build_llm takes
 _LLM = re.compile(r"[\w.-]+(,[\w.-]+)*")
+# a single nick: the tool filter is one local model, no failover
+_NICK = re.compile(r"[\w.-]+")
 
 # Written at init so a fresh project carries every config file. Every dial is
 # commented at its default: a commented file parses to the defaults, and the
@@ -39,8 +41,11 @@ RUN_TEMPLATE = f"""\
 # secrets here - the model is a nick into the global roster. Uncomment a line to
 # override its default; anything left commented keeps the default shown.
 
-# llm = "default"          # [llm.<nick>] from the global roster, or a failover
+# planner = "default"     # [llm.<nick>] from the global roster, or a failover
 #                          # chain "main,backup" tried in order
+# worker = "default"       # the worker's model (own nick or chain)
+# tool_filter = "local"    # [llm.<nick>] that filters tool-output; unset = off
+# tool_filter_min_chars = 1500  # results below this ride unfiltered
 # workers = 2              # parallel workers per tour
 # noise = "balanced"       # governor profile: {" | ".join(NOISE_PROFILES)}
 # budget_tokens = 400000   # token ceiling per tour
@@ -53,7 +58,13 @@ RUN_TEMPLATE = f"""\
 
 @dataclass(frozen=True)
 class RunSettings:
-    llm: str = "default"  # [llm.<nick>] or a failover chain 'main,backup'
+    # which model runs each role - a nick into the GLOBAL roster (or a failover
+    # chain 'main,backup'); the planner model also compresses cold digests
+    planner: str = "default"
+    worker: str = "default"
+    # the optional tool-output filter: a single nick, "" = no filter
+    tool_filter: str = ""
+    tool_filter_min_chars: int = 1500  # results below this ride unfiltered
     workers: int = 2
     noise: str = "balanced"
     budget_tokens: int = 400_000  # per tour
@@ -100,8 +111,18 @@ def _coerce(where: str, key: str, value: object) -> object:
 def validate(s: RunSettings, where: str = "run settings") -> RunSettings:
     """The ranges the engine can honestly run with. Refused, not clamped:
     a clamp would start a tour the human did not dial."""
-    if not _LLM.fullmatch(s.llm):
-        raise ConfigError(f"{where}: llm {s.llm!r} is not a profile nick or chain")
+    for role in ("planner", "worker"):
+        nick = getattr(s, role)
+        if not _LLM.fullmatch(nick):
+            raise ConfigError(
+                f"{where}: {role} {nick!r} is not a profile nick or chain"
+            )
+    if s.tool_filter and not _NICK.fullmatch(s.tool_filter):
+        raise ConfigError(
+            f"{where}: tool_filter {s.tool_filter!r} is not a profile nick"
+        )
+    if s.tool_filter_min_chars < 1:
+        raise ConfigError(f"{where}: tool_filter_min_chars must be positive")
     if s.noise not in NOISE_PROFILES:
         raise ConfigError(
             f"{where}: noise {s.noise!r}; one of {', '.join(NOISE_PROFILES)}"
