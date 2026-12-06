@@ -67,7 +67,7 @@ branch = true
 [tool.coverage.report]
 # The floor is a drift alarm, not a scoreboard: 87% (branch coverage) was
 # measured where this landed. Small diffs dip under it; a slide does not.
-# CI runs the gate (see .gitlab-ci.yml); locally, run pytest with --cov.
+# CI runs the gate (see .github/workflows/ci.yml); locally, run pytest with --cov.
 fail_under = 85
 precision = 1
 show_missing = true
