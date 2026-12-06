@@ -1,21 +1,25 @@
 name: Release
 
 # A release is a tag. Pushing a tag needs write access, so only maintainers can
-# cut one - a fork PR can never carry a tag in. This builds the artifacts and
-# publishes a GitHub Release with notes grouped by .github/release.yml.
-# (PyPI publishing is deliberately not here yet - it stays a manual step until
-# the package goes public.)
+# cut one - a fork PR can never carry a tag in. This builds both artifacts
+# (wheel + sdist), publishes them to PyPI via Trusted Publishing (OIDC, so no
+# token is stored anywhere), and publishes a GitHub Release with notes grouped
+# by .github/release.yml.
 on:
   push:
     tags:
       - "v*"
 
 permissions:
-  contents: write # create the Release and upload its assets
+  contents: write # create the GitHub Release and upload its assets
+  id-token: write # mint the OIDC token PyPI Trusted Publishing verifies
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    # Trusted Publishing binds to this environment (repo + workflow + env);
+    # gate it with required reviewers in repo settings to approve each release.
+    environment: pypi
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -48,6 +52,13 @@ jobs:
       - run: pip install build twine
       - run: python -m build
       - run: twine check dist/*
+
+      # Trusted Publishing: the action exchanges the job's OIDC token for a
+      # short-lived PyPI credential and uploads everything in dist/ (wheel +
+      # sdist). No API token is stored. PyPI rejects a version it already has,
+      # so this is the single irreversible step - version bumps, never reuploads.
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
 
       # Grouped notes come from .github/release.yml; a pre-release suffix on the
       # tag (v1.2.0-rc1) publishes a pre-release.

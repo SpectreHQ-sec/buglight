@@ -174,8 +174,11 @@ this file is *how* we write it down.
 - Tags and PyPI stay the human's call: a merge is not a release. A release is a
   tag `vX.Y.Z` (pushing it needs write access, so only maintainers cut one);
   `.github/workflows/release.yml` checks the tag matches `__version__`, runs the
-  suite, builds, and publishes a GitHub Release with notes grouped by
-  `.github/release.yml`. PyPI publishing is not automated yet.
+  suite, builds wheel + sdist, publishes them to PyPI via Trusted Publishing
+  (OIDC on the `pypi` environment - no token in the repo or keyring), and
+  publishes a GitHub Release with notes grouped by `.github/release.yml`. PyPI
+  rejects a version it already holds, so a botched release is fixed by bumping
+  `__version__` and tagging again, never by reuploading.
 
 ## Known traps (already paid for)
 
