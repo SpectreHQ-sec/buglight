@@ -96,7 +96,7 @@ def test_mailbox_check_links_the_intent(store, monkeypatch):
 
 def test_mailbox_check_points_at_the_read(store, monkeypatch):
     """The read door only opens once mail is stored, so the pull result is
-    where the model learns the read exists — the same honesty as any
+    where the model learns the read exists - the same honesty as any
     other pointer out of a result."""
     monkeypatch.setattr(mail_mod, "fetch_messages", lambda *a, **k: fake_messages())
     ctx = ctx_for(store)

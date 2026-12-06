@@ -5,7 +5,7 @@ import Drawer from "../components/Drawer";
 import NodeDetailPanel from "../components/NodeDetailPanel";
 
 /** What the run has learned: consolidated observations, newest first.
- *  A fact is a claim with a source — click for lineage and evidence. */
+ *  A fact is a claim with a source - click for lineage and evidence. */
 export default function Facts() {
   const { project } = useParams();
   const [params, setParams] = useSearchParams();
@@ -75,7 +75,7 @@ export default function Facts() {
                     <span className="dim">{r.source}</span>
                   </td>
                   <td>{r.summary}</td>
-                  <td className="dim">{r.intent_id ? `#${r.intent_id}` : "—"}</td>
+                  <td className="dim">{r.intent_id ? `#${r.intent_id}` : "-"}</td>
                   <td className="dim">{r.created_at}</td>
                 </tr>
               ))}

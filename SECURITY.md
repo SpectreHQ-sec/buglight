@@ -17,7 +17,7 @@ Please include:
 
 ## Scope
 
-This policy covers vulnerabilities **in buglight itself** — the engine, the
+This policy covers vulnerabilities **in buglight itself** - the engine, the
 server, the MCP interface, the CLI and the web UI. buglight is an authorized
 testing tool; findings it produces against third-party targets are not in scope
 here and belong to that target's own disclosure process.

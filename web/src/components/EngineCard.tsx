@@ -3,7 +3,7 @@ import { api, type EngineStatus, type RunConfig, type RunSettings } from "../api
 
 /** Engine control: the tour, started and stopped from here. The human holds
  *  these keys; the agents never do. The dial is the project's own
- *  .buglight/run.toml — saved on every change, so a reload shows what was
+ *  .buglight/run.toml - saved on every change, so a reload shows what was
  *  set last instead of silently falling back to defaults. */
 export default function EngineCard({ project }: { project: string }) {
   const [status, setStatus] = useState<EngineStatus | null>(null);

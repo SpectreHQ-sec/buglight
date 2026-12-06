@@ -1,8 +1,8 @@
 """CVSS 3.1: a vector in, a score out, and both validated.
 
 The columns existed from the first migration and nothing ever wrote to them. The
-agents were asked for a CVSS in their output — ``api-hunter``'s example ends with
-"CVSS proponowany: 7.5" — and there was no field to put it in, so the number died
+agents were asked for a CVSS in their output - ``api-hunter``'s example ends with
+"CVSS proponowany: 7.5" - and there was no field to put it in, so the number died
 in the transcript. A finding without a score cannot be triaged in order against
 another finding, which is the only job CVSS has.
 

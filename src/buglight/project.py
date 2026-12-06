@@ -5,7 +5,7 @@ folder a project (the store, the blobs, ``config.toml`` with the engagement's
 identities, LLM profiles and wire headers), ``scope.toml`` is the consent.
 There is no registry table: the project list is a directory scan of the
 workspace root, the one thing the global config names. Copy the folder to
-move the engagement — its secrets travel with it — delete it to forget it.
+move the engagement - its secrets travel with it - delete it to forget it.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from .scope import Rule, load_rules
 MARKER = ".buglight"
 
 SCOPE_TEMPLATE = """\
-# scope.toml — what may be touched. This file is the consent.
+# scope.toml - what may be touched. This file is the consent.
 #
 # What is excluded here is refused. What is included here needs no further
 # permission. Rules are checked exclusions-first, then inclusions; a target
@@ -109,7 +109,7 @@ class Project:
 def init_project(name: str, root: Path | None = None) -> Project:
     """Create the project folder with its store and a scope template.
 
-    An existing project is returned as-is — init is idempotent, never clobbers
+    An existing project is returned as-is - init is idempotent, never clobbers
     an existing scope.toml, config or store."""
     root = Path(root or config_mod.load_workspace().root).expanduser()
     path = root / name

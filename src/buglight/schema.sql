@@ -6,7 +6,7 @@ PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 
 -- =====================================================================
--- Asset graph — what exists. Shared by everything in this project.
+-- Asset graph - what exists. Shared by everything in this project.
 -- =====================================================================
 
 CREATE TABLE IF NOT EXISTS asset (
@@ -27,7 +27,7 @@ CREATE INDEX IF NOT EXISTS idx_asset_parent   ON asset(parent_id);
 CREATE INDEX IF NOT EXISTS idx_asset_seen     ON asset(last_seen DESC);
 
 -- =====================================================================
--- Exploration graph — what was tried, what it produced, and why.
+-- Exploration graph - what was tried, what it produced, and why.
 -- =====================================================================
 
 CREATE TABLE IF NOT EXISTS node (
@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS node (
 
 -- content_version is the digest signature's change key: any write that
 -- touches a node's content (state or payload) bumps it. A trigger, so every
--- write path is covered — the store methods and the raw SQL in tools.py —
+-- write path is covered - the store methods and the raw SQL in tools.py -
 -- without each of them remembering. It fires on state/payload updates only,
 -- so its own content_version write does not re-fire it.
 CREATE TRIGGER IF NOT EXISTS node_content_touch
@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS edge (
     src_id  INTEGER NOT NULL REFERENCES node(id) ON DELETE CASCADE,
     dst_id  INTEGER NOT NULL REFERENCES node(id) ON DELETE CASCADE,
     -- covers is the cold-digest layer (digest → folded member), not
-    -- exploration causality — see coldgraph.py.
+    -- exploration causality - see coldgraph.py.
     rel     TEXT NOT NULL CHECK (rel IN ('spawns','derived_from','yields','proves','covers')),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (src_id, rel, dst_id),
@@ -90,7 +90,7 @@ CREATE INDEX IF NOT EXISTS idx_edge_src ON edge(src_id, rel);
 CREATE INDEX IF NOT EXISTS idx_edge_dst ON edge(dst_id, rel);
 
 -- =====================================================================
--- Meta — small engagement-wide counters. Today: the planner-round counter
+-- Meta - small engagement-wide counters. Today: the planner-round counter
 -- the cold-digest debounce measures age against (coldgraph.py).
 -- =====================================================================
 
@@ -109,7 +109,7 @@ CREATE TABLE IF NOT EXISTS anchor (
 CREATE INDEX IF NOT EXISTS idx_anchor_asset ON anchor(asset_id);
 
 -- =====================================================================
--- Coverage ledger — what was examined for which risk class, incl. negatives,
+-- Coverage ledger - what was examined for which risk class, incl. negatives,
 -- so an absent finding is never read as a clean target.
 -- =====================================================================
 
@@ -130,7 +130,7 @@ CREATE INDEX IF NOT EXISTS idx_coverage_surface ON coverage(surface, risk_area);
 CREATE INDEX IF NOT EXISTS idx_coverage_asset   ON coverage(asset_id);
 
 -- =====================================================================
--- Traffic + blobs — captured exchanges. Traffic is disposable; evidence
+-- Traffic + blobs - captured exchanges. Traffic is disposable; evidence
 -- (below) keeps the proof alive independently of it.
 -- =====================================================================
 
@@ -167,7 +167,7 @@ CREATE INDEX IF NOT EXISTS idx_traffic_intent ON traffic(intent_id);
 CREATE INDEX IF NOT EXISTS idx_traffic_url    ON traffic(url);
 
 -- =====================================================================
--- Evidence + reports — a finding's proof survives traffic pruning.
+-- Evidence + reports - a finding's proof survives traffic pruning.
 -- =====================================================================
 
 CREATE TABLE IF NOT EXISTS evidence (
@@ -196,7 +196,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS report_engagement_version
     ON report(version) WHERE node_id IS NULL;
 
 -- =====================================================================
--- Retests — a re-run of a finding's proof against the target. The snapshot
+-- Retests - a re-run of a finding's proof against the target. The snapshot
 -- freezes what is being retested (finding + assets + constraints) so a later
 -- edit cannot rewrite history. One active retest per finding (partial unique
 -- index); a concluded retest accepts an identical retry of its result but
@@ -224,7 +224,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_retest_active ON retest(finding_id)
 CREATE INDEX IF NOT EXISTS idx_retest_finding ON retest(finding_id, id);
 
 -- =====================================================================
--- Identity — which account sent a request. Fingerprints only, no secrets:
+-- Identity - which account sent a request. Fingerprints only, no secrets:
 -- secrets live in ~/.config/buglight/config.toml.
 -- =====================================================================
 
@@ -239,9 +239,9 @@ CREATE TABLE IF NOT EXISTS identity (
 );
 
 -- =====================================================================
--- OAST — out-of-band callback sessions and the interactions they catch.
+-- OAST - out-of-band callback sessions and the interactions they catch.
 -- What a session row holds is workbench-generated polling material
--- (correlation id, poll secret, our decryption key) — like a claim lease
+-- (correlation id, poll secret, our decryption key) - like a claim lease
 -- token, not a user credential. Events are evidence: what touched the
 -- callback, from where, and what it said.
 -- =====================================================================
@@ -278,7 +278,7 @@ CREATE TABLE IF NOT EXISTS oob_event (
 CREATE INDEX IF NOT EXISTS idx_oob_event_intent ON oob_event(intent_id);
 
 -- =====================================================================
--- Mailbox — messages fetched for a named identity. Evidence like a traffic
+-- Mailbox - messages fetched for a named identity. Evidence like a traffic
 -- row: who wrote, what they said, and the links/codes that can be acted on.
 -- The IMAP credential is config-only and never lands here.
 -- =====================================================================
@@ -302,7 +302,7 @@ CREATE TABLE IF NOT EXISTS mail_message (
 CREATE INDEX IF NOT EXISTS idx_mail_message_intent ON mail_message(intent_id);
 
 -- =====================================================================
--- Runs + activity — one row per agent run; every tool call and write-back
+-- Runs + activity - one row per agent run; every tool call and write-back
 -- lands in activity. This is the worker trace and the audit log in one.
 -- =====================================================================
 
@@ -333,7 +333,7 @@ CREATE TABLE IF NOT EXISTS activity (
 CREATE INDEX IF NOT EXISTS idx_activity_run  ON activity(run_id, id);
 CREATE INDEX IF NOT EXISTS idx_activity_node ON activity(node_id, id);
 
--- LLM call metering — one row per model call: who asked, what it cost,
+-- LLM call metering - one row per model call: who asked, what it cost,
 -- how it ended. The debugging surface for a tour that misbehaves; the
 -- optional trace column holds the exchange itself when llm_trace is on.
 CREATE TABLE IF NOT EXISTS llm_call (
@@ -354,7 +354,7 @@ CREATE TABLE IF NOT EXISTS llm_call (
 CREATE INDEX IF NOT EXISTS idx_llm_call_run ON llm_call(run_id, id);
 
 -- =====================================================================
--- Views — findings are nodes; this is the queryable face of kind='finding'.
+-- Views - findings are nodes; this is the queryable face of kind='finding'.
 -- Two independent axes live in the payload: verification (machine, set only
 -- by checked proof) and triage (human, never touched by agents).
 -- =====================================================================

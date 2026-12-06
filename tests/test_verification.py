@@ -1,7 +1,7 @@
 """Quote-vs-proof and the discovery gate: two claims that must not read for
 more than they prove. A quote that is not in the wire it cites marks the
 finding unverified; a route space claimed exhausted owes its enumeration.
-Both checks live in the store, at write time — the prompt only teaches."""
+Both checks live in the store, at write time - the prompt only teaches."""
 
 import hashlib
 import json
@@ -22,7 +22,7 @@ def store(tmp_path):
 
 
 def traffic_with_body(store, body: bytes, *, claimed_size: int | None = None) -> int:
-    """A captured exchange with a stored response body — the artifact a
+    """A captured exchange with a stored response body - the artifact a
     quote must bind to. claimed_size simulates a body the blob store holds
     only in part (the pruning cap)."""
     base = store.path.parent / "blobs"
@@ -137,7 +137,7 @@ def test_short_quotes_cannot_bind_a_proof(store):
 
 
 def test_truncated_body_hides_the_answer(store):
-    # the stored file is a fragment; the blob row says the body was 10 MB —
+    # the stored file is a fragment; the blob row says the body was 10 MB -
     # a quote missing from the fragment is unknown, not absent
     tid = traffic_with_body(store, b'{"partial": true}', claimed_size=10_000_000)
     fid = store.report_finding(

@@ -58,11 +58,11 @@ export default function Findings() {
               {findings.map((f) => (
                 <tr key={f.id} className="clickable" onClick={() => select(f.id)}>
                   <td>
-                    <span className={`badge badge-${f.severity ?? "none"}`}>{f.severity ?? "—"}</span>
+                    <span className={`badge badge-${f.severity ?? "none"}`}>{f.severity ?? "-"}</span>
                   </td>
                   <td>{f.title}</td>
                   <td>{f.class}</td>
-                  <td>{f.cvss_score ?? "—"}</td>
+                  <td>{f.cvss_score ?? "-"}</td>
                   <td>
                     <span className={`badge badge-${verificationBadge(f.verification)}`}>
                       {f.verification === "not_assessed" ? "not assessed" : f.verification}

@@ -1,7 +1,7 @@
 <!-- For anything non-trivial, please open an issue first so we agree on the
 direction before you write the code. buglight is maintained solo in spare
 time: reviews are best-effort, a PR may sit for a while, and a change that is
-out of scope may be declined. That is not personal — the project keeps a
+out of scope may be declined. That is not personal - the project keeps a
 tight shape on purpose. -->
 
 ## What & why

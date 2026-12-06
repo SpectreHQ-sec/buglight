@@ -26,7 +26,7 @@ def mk_finding(store, **payload):
         "class": "idor",
         "detail": "Sequential ids return other tenants' orders.",
         "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
-        "cvss_score": 9.9,  # a stale/lying column — the vector must win
+        "cvss_score": 9.9,  # a stale/lying column - the vector must win
         "severity": "critical",  # ...and so must the vector's band
         "impact": "3 of 20 sampled ids returned other-tenant rows.",
         "verification": "verified",
@@ -67,8 +67,8 @@ def test_body_has_the_proof_and_the_axes(store):
     )
     body = report.render_finding(store, fid)
     assert "other-tenant row" in body and "traffic 12" in body
-    assert "**verification** verified (level 3/4) — machine axis" in body
-    assert "**triage** confirmed — human axis" in body
+    assert "**verification** verified (level 3/4) - machine axis" in body
+    assert "**triage** confirmed - human axis" in body
     assert "3 of 20 sampled ids" in body  # measured impact
     assert "Sequential ids return" in body  # what is broken
 
@@ -82,7 +82,7 @@ def test_unscored_finding_is_honest(store):
 def test_unparseable_vector_scores_nothing(store):
     fid = mk_finding(store, cvss_vector="AV:N/whatever")
     body = report.render_finding(store, fid)
-    assert "unparseable — no score" in body
+    assert "unparseable - no score" in body
     assert "9.9" not in body
 
 
@@ -205,7 +205,7 @@ def test_export_shelf_lists_both_kinds(store, tmp_path):
     kinds = {r["kind"] for r in rows}
     assert kinds == {"finding", "engagement"}
     eng = next(r for r in rows if r["kind"] == "engagement")
-    assert eng["title"] == "lab — engagement report"
+    assert eng["title"] == "lab - engagement report"
     assert eng["node_id"] is None
 
 

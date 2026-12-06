@@ -1,7 +1,7 @@
 """The quiet background poller behind `buglight serve`.
 
 A plant can fire minutes after the run that planted it, and a poll is
-destructive server-side — so serve drains in the background and the events
+destructive server-side - so serve drains in the background and the events
 land in the store like any evidence. Two promises are pinned here: an idle
 project (no callback session ever) is never touched, and the drain goes
 through the same tool dispatch as everything else (the activity trail shows

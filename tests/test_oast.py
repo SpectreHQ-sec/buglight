@@ -1,8 +1,8 @@
 """OAST: the second channel, on the real interactsh wire shapes.
 
-A fake interactsh server speaks the actual protocol — register/poll/deregister,
+A fake interactsh server speaks the actual protocol - register/poll/deregister,
 RSA-OAEP-SHA256 wrapped AES-256-CTR with the IV prefixed, the 33-char label
-window — so these tests pin protocol conformance, not just our own round trip.
+window - so these tests pin protocol conformance, not just our own round trip.
 What they promise: an interaction is evidence (it lands in the store with who
 planted it), polling is destructive there and durable here, and a session
 outlives the process that opened it."""
@@ -143,7 +143,7 @@ def fake():
 
 
 def mk_intent(store) -> int:
-    """A real intent node — the engine always has one; events pin to it."""
+    """A real intent node - the engine always has one; events pin to it."""
     return store.add_node("intent", "running", {"summary": "test intent"})
 
 
@@ -173,7 +173,7 @@ def test_callback_label_is_the_interactsh_shape(store, fake):
     assert len(label) == 20 + NONCE_LEN
     assert set(label[:20]) <= set(XID_ALPHABET)  # the preamble
     assert set(label[20:]) <= set(ZBASE32_ALPHABET)  # the nonce
-    # one session, fresh nonce per plant — which one fired is the question
+    # one session, fresh nonce per plant - which one fired is the question
     assert len(fake.sessions) == 1
     cid = next(iter(fake.sessions))
     assert label.startswith(cid) and second.split("//")[1].startswith(cid)

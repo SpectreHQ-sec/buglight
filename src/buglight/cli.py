@@ -1,4 +1,4 @@
-"""buglight — CLI entry point.
+"""buglight - CLI entry point.
 
 Exit codes are a contract: ``scope check`` exits 0 in scope, 1 out of scope, so
 a shell script can gate on it (``buglight scope check "$url" || exit 1``).
@@ -105,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
         action=argparse.BooleanOptionalAction,
         default=None,
         help="keep the exchange text in llm_call.trace "
-        "(--no-llm-trace drops it — potentially sensitive)",
+        "(--no-llm-trace drops it - potentially sensitive)",
     )
 
     p_report = sub.add_parser(
@@ -157,8 +157,8 @@ def cmd_init(args: argparse.Namespace) -> int:
     proj = project_mod.init_project(args.name, args.root)
     print(f"project: {proj.path}")
     print(f"store:   {proj.store_path}")
-    print(f"scope:   {proj.scope_path}  (edit this — it is the consent)")
-    print(f"config:  {proj.config_path}  (identities, llm, headers — secrets)")
+    print(f"scope:   {proj.scope_path}  (edit this - it is the consent)")
+    print(f"config:  {proj.config_path}  (identities, llm, headers - secrets)")
     return 0
 
 
@@ -166,7 +166,7 @@ def cmd_list(args: argparse.Namespace) -> int:
     projects = project_mod.discover(args.root)
     if not projects:
         root = args.root or config_mod.load_workspace().root
-        print(f"no projects under {root} — start with: buglight init <name>")
+        print(f"no projects under {root} - start with: buglight init <name>")
         return 0
     for p in projects:
         print(f"{p.name}\t{p.path}")
@@ -224,7 +224,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     from .oast import pool_for
 
     # flags win; anything not given is the project's saved dial. The CLI
-    # reads run.toml but never writes it — the panel owns that file
+    # reads run.toml but never writes it - the panel owns that file
     rs = runconfig.merge(
         proj.run_settings(),
         {
@@ -279,7 +279,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     run_id = engine.start()
     print(
         f"engine run #{run_id} on {proj.name} "
-        f"(llm={rs.llm}, workers={rs.workers}, noise={rs.noise}) — "
+        f"(llm={rs.llm}, workers={rs.workers}, noise={rs.noise}) - "
         f"ctrl-c stops the tour"
     )
     try:

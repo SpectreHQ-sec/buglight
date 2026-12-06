@@ -2,7 +2,7 @@
 
 Any harness (opencode, anything else) talks to these tools; the CLI and the web
 UI hit the same store through their own faces. Reads answer "what is known";
-writes go through buglight.tools — the same dispatch the engine uses, with the
+writes go through buglight.tools - the same dispatch the engine uses, with the
 same gates: findings need evidence, negatives need proof, goals need backing,
 and kill/scope-editing exist nowhere here by construction.
 
@@ -45,8 +45,8 @@ def create_server(root: Path | None = None, only: str | None = None):
         version="0.1.0",
         instructions=(
             "buglight: a bug-hunting workbench over one project folder per "
-            "engagement. Two linked graphs — assets (what exists) and "
-            "exploration (what was tried) — with a coverage ledger so a negative "
+            "engagement. Two linked graphs - assets (what exists) and "
+            "exploration (what was tried) - with a coverage ledger so a negative "
             "result is recorded work. Scope is the consent: check scope_check "
             "before touching anything, and record what you examine "
             "(coverage_record) as faithfully as what you break. Writes are "
@@ -204,7 +204,7 @@ def create_server(root: Path | None = None, only: str | None = None):
     # here exactly as it is refused inside the engine.
 
     # The calls that belong to the human alone (the handler demands the
-    # operator role). Their MCP face plays the human — same as the UI does —
+    # operator role). Their MCP face plays the human - same as the UI does -
     # everything else is the harness.
     _HUMAN_CALLS = {"goal_close", "finding_triage", "hint_close"}
 
@@ -423,7 +423,7 @@ def create_server(root: Path | None = None, only: str | None = None):
     @server.tool()
     def ask_operator(project: str, question: str, context: str = "") -> dict:
         """Flag what only the human can resolve. Recorded in Activity for the
-        operator; no in-run reply — the operator acts between runs."""
+        operator; no in-run reply - the operator acts between runs."""
         return _write(project, "ask_operator", locals())
 
     @server.tool()

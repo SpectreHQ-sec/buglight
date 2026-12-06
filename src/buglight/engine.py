@@ -3,7 +3,7 @@
 One engine per project, living inside `buglight serve` (or `buglight run` for
 a foreground tour). The planner is the only source of intent; workers claim
 one intent at a time on a lease, probe through Egress (scope + pacing +
-capture), and write back through buglight.tools — the same dispatch MCP uses.
+capture), and write back through buglight.tools - the same dispatch MCP uses.
 
 Budgets are hierarchical and honest: a tour budget in tokens, a turn budget
 per intent. When the turn budget runs low the worker is forced into wrap-up:
@@ -46,11 +46,11 @@ if TYPE_CHECKING:
     from .oast import OASTPool
 
 # What the model sees in the conversation: any tool result clipped here.
-# Bodies ride whole at birth — the semantic filter cuts, this valve only
+# Bodies ride whole at birth - the semantic filter cuts, this valve only
 # exists so a fail-open filter can never flood the conversation.
 RESULT_LIMIT = 10_000
 
-# dns_resolve: a batch is the point, but a bounded one — a huge list or a
+# dns_resolve: a batch is the point, but a bounded one - a huge list or a
 # blackholed resolver must grind one turn, never hang the worker thread.
 DNS_BATCH_MAX = 100
 DNS_DEADLINE = 20.0  # seconds for the whole batch; unfinished names read null
@@ -59,8 +59,8 @@ DNS_DEADLINE = 20.0  # seconds for the whole batch; unfinished names read null
 # model that keeps guessing dead hosts cannot grind to the turn cap.
 PROBE_FAIL_NUDGE = 6
 
-# Context compaction: the stale block — tool-call payloads and their
-# results, older than COMPACT_KEEP_TURNS turns — folds into stubs and
+# Context compaction: the stale block - tool-call payloads and their
+# results, older than COMPACT_KEEP_TURNS turns - folds into stubs and
 # one-line pointers to the store, but only when the stale bulk crosses
 # FOLD_AT. Rewriting a message breaks the provider's prefix cache from
 # that byte onward, so folds must be rare and total: one fold is one cache
@@ -71,9 +71,9 @@ COMPACT_KEEP_TURNS = 3
 # scaled to per-intent conversations and a small tour budget
 FOLD_AT = 32_000
 
-# what a folded tool call's payload becomes. The id and the name survive —
-# the call stands on the record — only the bytes go
-COMPACT_ARGS = "[compact: args in the store — the call stands]"
+# what a folded tool call's payload becomes. The id and the name survive -
+# the call stands on the record - only the bytes go
+COMPACT_ARGS = "[compact: args in the store - the call stands]"
 
 
 @dataclass
@@ -93,7 +93,7 @@ class EngineConfig:
     planner_patrol_seconds: float = 600.0  # stall backstop: force a round
     sweeper_interval: float = 20.0
     settle_drain_seconds: float = 45.0  # stop() waits this long for write-backs
-    # the exchange text in llm_call.trace: on by default — a metering-only
+    # the exchange text in llm_call.trace: on by default - a metering-only
     # run cannot be audited after the fact
     llm_trace: bool = True
     retry_backoff_seconds: float = 2.0  # base pause before an intent re-run
@@ -244,7 +244,7 @@ class Engine:
             if self.stop_event.is_set():
                 return
             # cold-digest bookkeeping ticks every wake-up (even a silent
-            # one — silence ages nodes too); folding is budget-gated inside
+            # one - silence ages nodes too); folding is budget-gated inside
             try:
                 self._compactor.on_planner_round(budget_left=self._budget_left())
             except Exception as exc:
@@ -269,7 +269,7 @@ class Engine:
                 continue  # nothing changed; silence is a valid plan
             # the patrol round is the stall backstop: a wrong "nothing worth
             # adding" verdict with an empty frontier must not idle the tour
-            # forever — time forces another look even when nothing changed
+            # forever - time forces another look even when nothing changed
             self._planner_once()
             self._last_plan_seen = self._activity_head()
             self._last_plan_at = time.monotonic()
@@ -287,7 +287,7 @@ class Engine:
 
     def _shut_doors(self) -> set[str]:
         """What the roster keeps out of sight: tools whose precondition is
-        not live in the store. The gate has a cache cost — the tools array
+        not live in the store. The gate has a cache cost - the tools array
         rides the provider's prefix cache, so a roster that changes inside
         a conversation re-prices the whole history at full input rate.
         Only a door that stays shut for a tour's whole life is worth
@@ -358,7 +358,7 @@ class Engine:
 
     def _work(self, owner: str, claim: dict) -> None:
         """Run one claimed intent. A transient model failure re-runs it
-        instead of burying it in 'blocked' — one provider blip must not cost
+        instead of burying it in 'blocked' - one provider blip must not cost
         a line of inquiry. Anything else settles blocked, with the reason.
         The store is the record: a re-run starts from what the failed run
         already wrote back."""
@@ -423,7 +423,7 @@ class Engine:
 
     def _run_intent(self, ctx: WriteContext, owner: str, claim: dict) -> None:
         """One pass over the intent: opening, turn loop, settle. Settle is
-        either the model's or the engine's — never skipped, and a stop gets
+        either the model's or the engine's - never skipped, and a stop gets
         one settle-drain turn so what the worker holds still lands."""
         nid = claim["id"]
         wrapping = False
@@ -454,7 +454,7 @@ class Engine:
                 return
             # wrap-up: the turn budget running low, the wall clock spent, OR
             # the tour budget spent. Exhausted budget buys write-back turns,
-            # never more probing — a held claim settles, it does not eat past
+            # never more probing - a held claim settles, it does not eat past
             # the cap. The model is told which one it is: a final write-back
             # is a different job from a low turn budget.
             if not wrapping:
@@ -478,7 +478,7 @@ class Engine:
             if not reply.tool_calls:
                 if not wrapping:
                     # silence mid-intent is a chance, not an exit: the
-                    # model may simply be done talking — make it write
+                    # model may simply be done talking - make it write
                     # back before the engine closes the claim
                     wrapping = True
                     messages.append({"role": "user", "content": prompts.WRAP_UP})
@@ -506,14 +506,14 @@ class Engine:
                 self._log(
                     "decision",
                     f"{owner} intent #{nid}: {probe_fails} failed probes in a "
-                    "row — steered off the loop",
+                    "row - steered off the loop",
                     node_id=nid,
                 )
             if wrapping:
                 drain += 1
                 if drain >= self.cfg.budget_drain_turns:
                     break  # landed what it held; the engine settles
-        # the model stopped talking without settling: settle for it —
+        # the model stopped talking without settling: settle for it -
         # done if the claim has records behind it, honest exhausted if not
         result = self._run_tool(
             ctx,
@@ -603,7 +603,7 @@ class Engine:
         if tc.name == "http_request":
             if wrapping:
                 return {
-                    "error": "wrap-up: exploration is closed — record "
+                    "error": "wrap-up: exploration is closed - record "
                     "findings/coverage and settle the intent"
                 }
             cap = self.egress.send(
@@ -635,12 +635,12 @@ class Engine:
         raise AssertionError("unreachable")
 
     def _dns_resolve(self, hosts: Any) -> dict:
-        """Resolve a batch of hostnames in one turn — the cheap filter before
+        """Resolve a batch of hostnames in one turn - the cheap filter before
         probing an enumeration. Scope is consent: an out-of-scope name is
         refused, never looked up. A/AAAA only (getaddrinfo, no CNAME): enough
         to tell a live host from a dead guess, which is what collapses a
         hostname sweep from one-request-per-turn into one call. Not captured:
-        a resolution is triage, not evidence — the model records a fact when
+        a resolution is triage, not evidence - the model records a fact when
         a result matters."""
         if not isinstance(hosts, list) or not hosts:
             return {"error": "hosts must be a non-empty list"}
@@ -682,7 +682,7 @@ class Engine:
         return {"resolved": resolved, "refused": refused}
 
     def _cut_at_birth(self, digest: dict) -> dict:
-        """The optional local filter cuts noise from a fresh exchange — at
+        """The optional local filter cuts noise from a fresh exchange - at
         birth, and only here. traffic_get always returns the body whole;
         whatever is cut stays in the store, and the digest carries its
         address."""
@@ -690,7 +690,7 @@ class Engine:
             return digest
         full = len(digest["body"])
         where = (
-            f"traffic #{digest['traffic_id']} — full body {full} chars, "
+            f"traffic #{digest['traffic_id']} - full body {full} chars, "
             "traffic_get(id, offset) reads it back"
         )
         body = self.result_filter.apply(digest["body"], where=where)
@@ -703,8 +703,8 @@ class Engine:
 
     def _traffic_get(self, tid: int, offset: int = 0) -> dict:
         """The response side of one captured exchange. The request is the
-        model's own — it wrote it, and the assistant message keeps the
-        arguments — so a reread that carried the request doubled it on the
+        model's own - it wrote it, and the assistant message keeps the
+        arguments - so a reread that carried the request doubled it on the
         wire; method + url stay as the label of what this answers.
 
         A body reads back in whole-head windows from offset: every byte
@@ -750,7 +750,7 @@ class Engine:
         out["window"] = f"{start}..{start + len(window)} of {len(body)}"
         if start + len(window) < len(body):
             out["more"] = (
-                f"traffic #{tid} continues — traffic_get with offset "
+                f"traffic #{tid} continues - traffic_get with offset "
                 f"{start + len(window)}"
             )
         return out
@@ -921,35 +921,35 @@ def _where(name: str, result) -> str:
     if tid is None and name == "traffic_get":
         tid = result.get("id")
     if tid is not None:
-        return f"traffic #{tid} — traffic_get(id, offset) reads it back"
+        return f"traffic #{tid} - traffic_get(id, offset) reads it back"
     nid = result.get("id")
     if name == "node_read" and nid is not None:
-        return f"node #{nid} — node_read(id) reads it back"
+        return f"node #{nid} - node_read(id) reads it back"
     if name in ("intent_settle", "goal_close", "hint_close") and nid is not None:
         return f"#{nid} {result.get('state', 'closed')}"
     if nid is not None:
         if name == "coverage_record":
             return f"coverage #{nid} recorded"
-        return f"node #{nid} recorded — read via node_read"
+        return f"node #{nid} recorded - read via node_read"
     return ""
 
 
 def _compact_line(name: str, result) -> str:
-    """One line a full tool result collapses to. Never carries the result —
+    """One line a full tool result collapses to. Never carries the result -
     only where it lives."""
     where = _where(name, result)
     if where:
         return f"[compact: {name} → {where}]"
     if isinstance(result, dict) and result.get("error"):
         return f"[compact: {name} refused: {str(result['error'])[:160]}]"
-    return f"[compact: {name} done — the store holds the record]"
+    return f"[compact: {name} done - the store holds the record]"
 
 
 def _compact_history(
     messages: list[dict], refs: dict[str, str], fold_at: int = FOLD_AT
 ) -> bool:
-    """Fold the stale block — call payloads into stubs, tool results into
-    pointers — once when the stale bulk crosses fold_at, all of it at once,
+    """Fold the stale block - call payloads into stubs, tool results into
+    pointers - once when the stale bulk crosses fold_at, all of it at once,
     never otherwise. A rewrite breaks the provider's prefix cache from that
     byte onward, so between folds the history stays append-only and the
     cache carries everything but the newest turn. The fold is idempotent: a
@@ -958,7 +958,7 @@ def _compact_history(
     The store is the record, the conversation is working memory: what was
     exchanged lives in traffic/blobs/graph and comes back verbatim through
     traffic_get and node_read. This keeps the per-turn resend cost flat
-    instead of quadratic — turns are paid for by the work at hand, not
+    instead of quadratic - turns are paid for by the work at hand, not
     by everything the worker has ever seen."""
     names: dict[str, str] = {}
     groups: list[tuple[int, list[int]]] = []  # (assistant, tool msgs) per turn
@@ -976,7 +976,7 @@ def _compact_history(
     if not stale:
         return False
     # the gate is on the stale bulk itself: a fold must be worth its cache
-    # break, so it fires only when there is at least fold_at bytes to cut —
+    # break, so it fires only when there is at least fold_at bytes to cut -
     # fold frequency then scales with what folding removes, whatever the
     # turn size. Call payloads count like results: on a live tour they
     # outweighed results 23k to 16k chars, and a results-only gate never
@@ -1005,7 +1005,7 @@ def _compact_history(
             call_id = m.get("tool_call_id", "")
             name = names.get(call_id, "tool")
             pointer = refs.get(
-                call_id, f"[compact: {name} — the store holds the record]"
+                call_id, f"[compact: {name} - the store holds the record]"
             )
             m["content"] = untrusted.wrap(pointer)
             folded = True

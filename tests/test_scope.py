@@ -1,4 +1,4 @@
-"""Scope matching tests — one of the three critical paths.
+"""Scope matching tests - one of the three critical paths.
 
 Run with: uv run pytest tests/test_scope.py -v
 """

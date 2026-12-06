@@ -1,6 +1,6 @@
 """Prompt conformance: what the prompts promise must exist in the tools.
 
-The prompts steer, the tools enforce — but a prompt that names a tool,
+The prompts steer, the tools enforce - but a prompt that names a tool,
 field or value the tool layer does not have is worse than silence: the
 model burns turns on calls that refuse. These tests pin the audited
 invariants: every tool-shaped word in a prompt resolves to a tool that
@@ -21,7 +21,7 @@ TOOL_WORDS = re.compile(r"\b[a-z]+_[a-z_]+\b")
 
 # snake_case words the prompts may say that are not tools: schema fields
 # and enums the store enforces. A new word in a prompt must be classified
-# here on purpose — that review is the point.
+# here on purpose - that review is the point.
 FIELDS = {"goal_id", "parent_ids", "risk_classes", "proof_basis", "impact"}
 ARGS = {"force_register"}
 ENUMS = {"target_response", "no_issue_found", "ruled_out", "not_applicable"}
@@ -54,7 +54,7 @@ def test_prompts_only_name_tools_the_role_can_call():
 
 
 def test_source_and_confidence_enums_match_the_store():
-    # the fact_record schema teaches the exact values it stands for —
+    # the fact_record schema teaches the exact values it stands for -
     # the teaching lives with the tool, where every role reads it at the call
     desc = SCHEMAS["fact_record"][0]
     for value in ("target_response", "tool", "operator", "inference"):
@@ -87,9 +87,9 @@ def test_untrusted_tail_is_on_every_prompt_that_reads_target_text():
 
 
 def test_house_rules_are_stated():
-    # no remediation in findings — the rule must reach the model
+    # no remediation in findings - the rule must reach the model
     assert "never write remediation" in prompts.WORKER
-    # stored content in English — stated where the writers will see it
+    # stored content in English - stated where the writers will see it
     assert "in English" in prompts.WORKER
     assert "in English" in prompts.PLANNER
     # the wrap-ups must say WHY (issue #23's honesty fix)
@@ -153,7 +153,7 @@ def test_compression_contract_keeps_the_body_small():
 
 
 def test_wrap_texts_carry_their_reason():
-    """Every wrap-up says WHY the wire is closing — and opens with the
+    """Every wrap-up says WHY the wire is closing - and opens with the
     hand-off marker the operator screens for."""
     assert prompts.WRAP_UP.startswith("WRAP UP NOW")
     assert prompts.BUDGET_WRAP.startswith("THE TOUR BUDGET IS SPENT")
@@ -177,7 +177,7 @@ def test_role_opening_lines_are_stable():
 def test_model_facing_text_is_dry():
     """The reader is a model, not a human (AGENTS.md, "Model-facing text"):
     spec only, no second person, no warmth. The rule is mechanical on
-    purpose — prose creeps back one friendly sentence at a time. The
+    purpose - prose creeps back one friendly sentence at a time. The
     length cap IS the sentence budget: two or three telegraphic
     sentences, and no more."""
     faces: list[tuple[str, str, int]] = []

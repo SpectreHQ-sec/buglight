@@ -82,7 +82,7 @@ export default function Activity() {
         <div className="section-head">
           <h2>Model calls</h2>
           <span className="hint">
-            what the model was shown and did — the exchange text is kept only
+            what the model was shown and did - the exchange text is kept only
             when llm trace is ticked at engine start
           </span>
         </div>
@@ -111,13 +111,13 @@ export default function Activity() {
                       <td className="dim">{c.created_at}</td>
                       <td>{c.actor}</td>
                       <td>
-                        <code>{c.model || "—"}</code>
+                        <code>{c.model || "-"}</code>
                       </td>
                       <td>
                         {c.prompt_tokens}/{c.completion_tokens}
                       </td>
                       <td className="dim">
-                        {c.latency_ms != null ? `${c.latency_ms} ms` : "—"}
+                        {c.latency_ms != null ? `${c.latency_ms} ms` : "-"}
                       </td>
                       <td>
                         <span
@@ -135,7 +135,7 @@ export default function Activity() {
                             <TraceView trace={c.trace} />
                           ) : (
                             <p className="dim">
-                              no trace for this call — llm trace was off;
+                              no trace for this call - llm trace was off;
                               metering only
                             </p>
                           )}
@@ -181,7 +181,7 @@ export default function Activity() {
                         #{a.node_id}
                       </button>
                     ) : (
-                      <span className="dim">—</span>
+                      <span className="dim">-</span>
                     )}
                   </td>
                   <td className="dim">{a.created_at}</td>

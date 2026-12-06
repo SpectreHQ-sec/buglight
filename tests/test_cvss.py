@@ -71,7 +71,7 @@ class TestRefusals:
         assert cvss.evaluate("AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H").score == 9.8
 
     def test_cvss2_metric_is_named(self) -> None:
-        """CVSS 2 uses `AU:`, not a 3.x metric — named, not silently skipped."""
+        """CVSS 2 uses `AU:`, not a 3.x metric - named, not silently skipped."""
         with pytest.raises(cvss.CvssError, match="unknown metric 'AU'"):
             cvss.evaluate("AV:N/AC:L/AU:N/C:P/I:P/A:P")
 
@@ -106,4 +106,4 @@ class TestCanonical:
 
 # The finding paths must derive severity from the score, never take both on trust;
 # that lives at the MCP/CLI layer and gets its own tests when it lands (see
-# docs/DESIGN.md §6 — finding_report computes score+severity from the vector).
+# docs/DESIGN.md §6 - finding_report computes score+severity from the vector).

@@ -1,7 +1,7 @@
-"""`buglight serve` — one process for the whole collection.
+"""`buglight serve` - one process for the whole collection.
 
 One port serves every project: the web UI, the REST API and the MCP endpoint.
-Projects are folders, so the list is re-scanned per request — a project created
+Projects are folders, so the list is re-scanned per request - a project created
 while serve runs shows up without a restart, and a deleted folder disappears.
 
 REST shapes are exactly what ``buglight.queries`` returns, which is exactly
@@ -80,7 +80,7 @@ class RetestVerdictIn(BaseModel):
 # The second channel has no caller when nobody is thinking about it: a plant
 # can fire minutes later, and a poll is destructive server-side. So serve
 # drains quietly in the background and the events land in the store like any
-# evidence — oob_events then reports them even when the poller got there
+# evidence - oob_events then reports them even when the poller got there
 # first. A project that never opened a callback session is never touched.
 
 OAST_POLL_INTERVAL = 45.0
@@ -122,7 +122,7 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         # Restart recovery: no pending/running retest survives the process
-        # that started it — a retest wedged forever is worse than none.
+        # that started it - a retest wedged forever is worse than none.
         for proj in discover(root):
             if only and proj.name != only:
                 continue
@@ -170,7 +170,7 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
         return proj
 
     def operator_write(name: str, tool: str, args: dict) -> dict:
-        """Human writes go through the same dispatch as everyone else — the
+        """Human writes go through the same dispatch as everyone else - the
         human's role just happens to hold every key except kill and scope,
         which have their own endpoints below and exist as no tool at all."""
         from .tools import ToolRefused, WriteContext, call
@@ -380,7 +380,7 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
     @app.get("/api/projects/{name}/run-config")
     def run_config_get(name: str):
         """The saved dial plus the choices it can take: profile nicks from
-        the project config (names only — never a key or a base_url)."""
+        the project config (names only - never a key or a base_url)."""
         from dataclasses import asdict
 
         from . import runconfig

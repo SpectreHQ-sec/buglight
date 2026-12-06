@@ -2,7 +2,7 @@
 
 One project folder per engagement. One SQLite file per project. One process
 (`buglight serve`) for the whole collection. Everything below is what exists in
-this repository — modules, schema, engine loop, tool surface.
+this repository - modules, schema, engine loop, tool surface.
 
 ## 1. Shape on disk
 
@@ -19,14 +19,14 @@ this repository — modules, schema, engine loop, tool surface.
 
 The framework itself is one repo and one wheel: `web/` holds the React UI
 source, `npm run build` compiles into `src/buglight/web/`, and the wheel ships
-the built UI — `pip install buglight` needs no Node. `buglight serve` hands it
+the built UI - `pip install buglight` needs no Node. `buglight serve` hands it
 all out on one port: UI at `/`, REST at `/api/*`, MCP at `/mcp`.
 
 A folder is a project iff it contains `.buglight/`. `buglight init` creates one;
 discovery is a directory scan, not a registry table. Copy the folder to move the
 engagement, delete it to forget it.
 
-The global config names the workspace root — the one thing that cannot live in
+The global config names the workspace root - the one thing that cannot live in
 a project, since it is how projects are found. Everything an engagement reaches
 out with is the project's own `.buglight/config.toml`: `[identity.<nick>]`,
 `[mailbox.<nick>]`, `[llm.<nick>]` (a local model included), `[oast.<nick>]`,
@@ -37,7 +37,7 @@ drop. Secrets live in project config files and nowhere else; the store holds
 fingerprints, never values. A tool holding only a store finds the config next
 to it (`store.path.parent`).
 
-`run.toml` is the engine dial — model nick (or failover chain), workers, noise
+`run.toml` is the engine dial - model nick (or failover chain), workers, noise
 profile, token/turn/second budgets, patrol, trace. The engine panel saves it on
 every change and on start; `buglight run` takes it for any flag not given and
 never writes it. Missing is the defaults; out of range is refused, never
@@ -49,7 +49,7 @@ The store separates *what exists* from *what was tried* and links them:
 
 | Graph | Question | Tables |
 |---|---|---|
-| Asset | what exists? | `asset` — root_domain → subdomain → service/app → endpoint |
+| Asset | what exists? | `asset` - root_domain → subdomain → service/app → endpoint |
 | Exploration | what was tried, what it produced, why? | `node`, `edge` |
 | Link | which direction touched which thing? | `anchor` |
 | Coverage | what was examined for which risk class? | `coverage` |
@@ -57,7 +57,7 @@ The store separates *what exists* from *what was tried* and links them:
 **Asset** rows are deduplicated by a code-computed key (host, `METHOD url`,
 `ip:port/service`) and carry structured attributes in `data` (ports, params,
 technologies). Assets are per project; a second engagement against the same
-target is a second graph, and that is deliberate — engagements must not pollute
+target is a second graph, and that is deliberate - engagements must not pollute
 each other's history.
 
 **Nodes** are one of five kinds, each with its own state machine:
@@ -84,7 +84,7 @@ Three kinds of write-back, never crossed:
 
 - **new asset → `asset`** (with `anchor` to the intent): subdomains, endpoints,
   parameters, fingerprints. Never conclusions.
-- **conclusion → `fact`**: one intent produces one fact by default — summary is
+- **conclusion → `fact`**: one intent produces one fact by default - summary is
   one sentence, detail holds the evidence. Only split into several facts when
   conclusions are genuinely independent. Write the delta only: re-recording an
   existing fact in new words is a bug, not diligence. Every fact declares
@@ -92,7 +92,7 @@ Three kinds of write-back, never crossed:
   and `confidence` (observed / inferred).
 - **triggered vulnerability → `finding`**: only what was actually triggered this
   run, with reproducible evidence. A CVE match, "looks injectable", or an
-  external database is never a finding — it is a `fact` with `source=inference`.
+  external database is never a finding - it is a `fact` with `source=inference`.
   Same root cause + endpoint + parameter again means more evidence on the
   existing finding, never a duplicate.
 
@@ -104,7 +104,7 @@ clean" with its evidence, so an absent finding never reads as an untested target
 Verification and triage are orthogonal and never overwrite each other:
 
 - **verification** (machine): `unverified / verified / blocked / not_assessed /
-  false_positive` with level 0–4. Only a retest verdict moves it — upward only.
+  false_positive` with level 0-4. Only a retest verdict moves it - upward only.
   `reproduced`/`fixed` upgrade the level; nothing demotes it and nothing
   un-false-positives a finding.
 - **triage** (human): `confirmed / dismissed / accepted_risk / fixed`. The
@@ -143,14 +143,14 @@ graph write ──> debounced wake ──> planner round
 - **Workers** claim one intent each. The claim is a lease: `unclaim_token` fences
   the previous claimer, `heartbeat_at` renews it, a sweeper reopens intents whose
   lease expired. A worker does the one intent, writes back, stops. A clue beyond
-  the intent goes into the fact as a note for the planner — not into work.
+  the intent goes into the fact as a note for the planner - not into work.
   Outward it has `http_request` (one request per turn) and `dns_resolve` (a
-  batch: resolve a candidate list in one call, then probe only the live hosts —
+  batch: resolve a candidate list in one call, then probe only the live hosts -
   enumeration is high-fan-out, and one request per turn is billed against the
   tour). A run of probes that never reach the wire trips a backstop
   (`DEAD_PROBES`) so a hostname sweep cannot grind to the turn cap one dead
   guess at a time. For compute it has `crypto` (one op-dispatch tool: sign and
-  inspect JWS/JWE, generate keys, convert JWK/PEM, encode, hash) — pure local
+  inspect JWS/JWE, generate keys, convert JWK/PEM, encode, hash) - pure local
   maths on the already-present `cryptography`, no network and no side effect, so
   a protocol target that mandates a signed client attestation, DPoP or encrypted
   request object can be *executed*, not just described. New compute capability
@@ -158,8 +158,8 @@ graph write ──> debounced wake ──> planner round
 - **Todos** survive wake-ups (the model's own scratchpad), so a serial chain
   (find injection → get credentials → move sideways) dispatches one step at a
   time, never in parallel. Parallel intents are for genuinely independent
-  directions (2–3 routes with different mechanisms).
-- **Budgets**: per-run token and turn caps with a forced wrap-up near the limit —
+  directions (2-3 routes with different mechanisms).
+- **Budgets**: per-run token and turn caps with a forced wrap-up near the limit -
   land what is collected, do not open new work. A budget exhausted mid-direction
   ends the intent `exhausted`, and the planner resumes from the trace.
 - **Quiet mode**: an unchanged open-goal fingerprint suppresses redundant rounds
@@ -167,7 +167,7 @@ graph write ──> debounced wake ──> planner round
 
 ## 5. Egress: capture, scope, pacing
 
-Everything that touches a target goes through one place — a Python HTTP client
+Everything that touches a target goes through one place - a Python HTTP client
 that records each exchange into `traffic` + `blob` and checks `scope.toml` before
 sending. There is no MITM in the default path: the client knows the request and
 the response by definition, so the capture *is* the record. An optional
@@ -189,22 +189,22 @@ core loop.
   the credential; a fresh `set-cookie` in a tool result is fingerprinted,
   because sessions are the workbench's business. Two identities are the point:
   cross-account tests (IDOR, privilege) switch mid-conversation and every row
-  of `traffic` carries `identity_id` — who sent it — as a fingerprint row.
+  of `traffic` carries `identity_id` - who sent it - as a fingerprint row.
   The login request itself is captured with a redacted body: the exchange is
   evidence ("a login happened"), the credential is not.
 - **Out-of-band callbacks** (OAST) cover effects no response body can show:
   blind XSS, blind SSRF, XXE, DNS exfiltration. An interactsh session gives
   the workbench a callback subdomain; the agent plants it (`oob_alloc`), and
-  whatever touches it arrives as an `oob_event` row — evidence like a traffic
+  whatever touches it arrives as an `oob_event` row - evidence like a traffic
   row, with who planted it. Polling is destructive server-side, so the store
   is the record: `serve` drains quietly in the background and `oob_events`
   reports the stored events whether or not the poller got there first. Any
-  interactsh server works — the public `oast.pro` by default, own servers
+  interactsh server works - the public `oast.pro` by default, own servers
   under `[oast.<nick>]`.
 - **The mailbox** is the mail channel: a named identity can receive mail.
   IMAP lives under `[mailbox.<nick>]`; a message belongs to the identity
   whose address (`email`, or `login` when it is one) it was sent to. The
-  agent pulls with `mailbox_check` and reads with `mailbox_read` — a
+  agent pulls with `mailbox_check` and reads with `mailbox_read` - a
   confirmation link or one-time code is how a flow finishes (registration,
   password reset). Messages land as `mail_message` rows: evidence like
   traffic, deduped by Message-ID. The IMAP credential is config-only and
@@ -217,7 +217,7 @@ talks to it; the CLI talks to the same store directly. Tools the agents get:
 
 | Tool | Writes | Notes |
 |---|---|---|
-| `graph_overview` | — | goals, intents, facts, findings, lineage, coverage, todos — one call |
+| `graph_overview` | - | goals, intents, facts, findings, lineage, coverage, todos - one call |
 | `asset_upsert` | asset | raw observations only; dedup by key in code |
 | `fact_record` | fact | one intent → one fact; delta only; source + confidence |
 | `finding_report` | finding | adversarial gate in the prompt, evidence required |
@@ -226,27 +226,27 @@ talks to it; the CLI talks to the same store directly. Tools the agents get:
 | `intent_add` | intent | planner only; max 4 per round, one batch |
 | `goal_prove` | goal | evidence-backed; last met goal closes the run |
 | `hint_add` | hint | the human's steer |
-| `finding_triage` | finding | operator only — the human axis (confirmed/dismissed/accepted_risk/fixed) |
+| `finding_triage` | finding | operator only - the human axis (confirmed/dismissed/accepted_risk/fixed) |
 | `retest_start` | retest | freezes a snapshot; one active per finding |
 | `retest_verdict` | retest | reproduced/fixed/inconclusive with checked proof; upgrades verification upward only |
-| `node_detail` / `fact_list` / `finding_list` / `asset_list` | — | paginated reads |
-| `traffic_search` / `traffic_get` | — | check recorded traffic before sending again |
+| `node_detail` / `fact_list` / `finding_list` / `asset_list` | - | paginated reads |
+| `traffic_search` / `traffic_get` | - | check recorded traffic before sending again |
 | `send` | traffic | one request through the governor; lands in traffic; `identity: "<nick>"` sends it as a configured account |
-| `oob_alloc` | oob | a fresh out-of-band callback (interactsh) per plant — blind XSS, blind SSRF, XXE; the nonce says which plant got hit |
+| `oob_alloc` | oob | a fresh out-of-band callback (interactsh) per plant - blind XSS, blind SSRF, XXE; the nonce says which plant got hit |
 | `oob_events` | oob | poll the callbacks and store the interactions as evidence; returns stored events even when a background poller drained the server first |
-| `mailbox_check` | mail | pull the mail waiting for a named identity and store it; returns the stored messages (metadata only) — the store is the record |
+| `mailbox_check` | mail | pull the mail waiting for a named identity and store it; returns the stored messages (metadata only) - the store is the record |
 | `mailbox_read` | mail | one stored message in full, links and one-time codes surfaced; the body is evidence, the IMAP credential is never in a result |
-| `scope_check` | — | exit 0 or stop |
+| `scope_check` | - | exit 0 or stop |
 | `report_render` / `report_export` / `report_list` | report | submissions as generated views; score from the vector, no remediation; redaction flags are kind+line, never values |
 | `run_start` / `run_end` | run | budgets, traces |
-| `ask_operator` | — | records a blocker for the operator to read between runs; no in-run reply, the worker settles and moves on |
+| `ask_operator` | - | records a blocker for the operator to read between runs; no in-run reply, the worker settles and moves on |
 
 Write tools refuse what the discipline forbids (duplicate findings, findings
-without evidence, unbacked goal proofs) — the schema and the tool, not the
+without evidence, unbacked goal proofs) - the schema and the tool, not the
 prompt, are the enforcement point.
 
 Two ways to drive the workbench, one store. The built-in engine (§4) runs the
-planner/worker loop itself against the `[llm.*]` profiles — `pip install` plus
+planner/worker loop itself against the `[llm.*]` profiles - `pip install` plus
 a key is a complete hunting rig, no external agent needed. Alternatively any
 external harness (opencode, anything else) drives the same work through these
 MCP tools. The engine's write tools are the MCP write tools; there is one
@@ -256,6 +256,6 @@ discipline either way.
 
 No multi-user auth (localhost tool). No per-action approval gates (scope is the
 consent). No remediation in reports (the report says what is broken and what it
-is worth; the fix is the vendor's job). No container orchestration — `pip
+is worth; the fix is the vendor's job). No container orchestration - `pip
 install` and one command. No second store of truth: Markdown and exports are
 generated views of `db.sqlite`, never edited in place.

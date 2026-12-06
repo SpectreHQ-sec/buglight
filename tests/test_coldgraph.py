@@ -47,7 +47,7 @@ def test_live_intent_keeps_its_whole_chain_hot():
         ],
     )
     assert g.hot_set() == {1, 2, 3, 4}
-    # #4 is a direct child of the live intent — still hot. Only #5 (its fact,
+    # #4 is a direct child of the live intent - still hot. Only #5 (its fact,
     # hanging off a settled intent that is no child of live work) is cold.
     assert g.structural_cold(g.hot_set()) == {5}
 
@@ -88,7 +88,7 @@ def test_stamps_mark_the_round_cold_started_and_clear_on_revival():
     ops = compute_stamp_ops(cold, stamps, round_no=4)
     assert [(o.id, o.set, o.round) for o in ops] == [(10, True, 4), (11, True, 4)]
     stamps = apply_stamps(stamps, ops)
-    # still cold next round: never re-stamped — the age is preserved
+    # still cold next round: never re-stamped - the age is preserved
     assert compute_stamp_ops(cold, stamps, round_no=5) == []
     # revived node loses its stamp
     ops = compute_stamp_ops({10}, stamps, round_no=5)

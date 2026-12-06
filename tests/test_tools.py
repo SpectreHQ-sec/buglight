@@ -1,5 +1,5 @@
 """Write tools: the gates live in the tool, not the prompt. Each test is a
-rule of the discipline — if one of these flips, the workbench starts lying."""
+rule of the discipline - if one of these flips, the workbench starts lying."""
 
 import pytest
 
@@ -50,7 +50,7 @@ def test_worker_may_not_close_goals_or_hint(store):
 def test_hint_close_is_final_and_never_deletes(store):
     op = ctx(store, role="operator")
     hid = call(op, "hint_add", {"text": "look at basket"})["id"]
-    # the agent's roles may not close the human's hint — planner/worker are
+    # the agent's roles may not close the human's hint - planner/worker are
     # stopped by the role gate, harness by the handler (same as goal_close)
     for role in ("planner", "worker"):
         with pytest.raises(ToolRefused, match="may not call"):
@@ -67,7 +67,7 @@ def test_hint_close_is_final_and_never_deletes(store):
         )
     out = call(op, "hint_close", {"hint_id": hid, "state": "abandoned"})
     assert out == {"id": hid, "state": "abandoned"}
-    # like goals: still there, just closed — nothing in this store is deleted
+    # like goals: still there, just closed - nothing in this store is deleted
     row = store.db.execute(
         "SELECT state FROM node WHERE id=? AND kind='hint'", (hid,)
     ).fetchone()
@@ -283,7 +283,7 @@ def test_duplicate_finding_points_to_update(store):
     call(ctx(store), "finding_report", args)
     with pytest.raises(ToolRefused, match="finding_update"):
         call(ctx(store), "finding_report", args)
-    # the escape hatch exists — and it is explicit
+    # the escape hatch exists - and it is explicit
     call(ctx(store), "finding_report", {**args, "force_register": True})
 
 

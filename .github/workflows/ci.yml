@@ -32,7 +32,7 @@ jobs:
           cache-dependency-path: pyproject.toml
       - run: pip install -e ".[dev]"
       # the coverage floor (fail_under in pyproject [tool.coverage.report])
-      # is enforced here — a drop below it fails the job
+      # is enforced here - a drop below it fails the job
       - run: pytest tests/ -q --cov=buglight --cov-report=term-missing
 
   package:

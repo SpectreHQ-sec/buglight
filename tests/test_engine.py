@@ -1,6 +1,6 @@
 """The engine: planner/worker loop on scripted replies and a fake wire.
 
-The LLM is fake; everything else is real — the store's lease and gates, the
+The LLM is fake; everything else is real - the store's lease and gates, the
 egress capture, the write dispatch. What these tests pin down: the full
 work cycle, the forced wrap-up (exploration closed, write-back open), the
 lease fence, and that a crashing worker settles blocked instead of leaking
@@ -236,7 +236,7 @@ def test_wrap_up_closes_exploration_not_writeback(project):
 
 
 def test_write_back_drain_is_bounded(project):
-    """A wrapped intent lands what it holds — but for a bounded number of
+    """A wrapped intent lands what it holds - but for a bounded number of
     turns. Writing records one call at a time, each carrying the whole
     history, metered a wrapped intent past the tour cap (seen: 100k)."""
     llm = FakeLLM(
@@ -275,7 +275,7 @@ def test_old_tool_calls_fold_to_stubs_and_pointers():
         result = {"traffic_id": i + 1, "status": 200, "body": "b" * 500}
         refs[tc.id] = _compact_line("http_request", result)
         messages.append(_tool_msg(tc.id, result, "http_request"))
-    # under the fold bar not one byte is rewritten — the history stays
+    # under the fold bar not one byte is rewritten - the history stays
     # append-only, which is what the provider's prefix cache is keyed on
     before = copy.deepcopy(messages)
     assert not _compact_history(messages, refs, fold_at=10**9)
@@ -292,7 +292,7 @@ def test_old_tool_calls_fold_to_stubs_and_pointers():
     tools = [m for m in messages if m["role"] == "tool"]
     for i, m in enumerate(tools[:2], start=1):
         # the pointer is framed like every target-derived block
-        pointer = f"traffic #{i} — traffic_get(id, offset) reads it back]"
+        pointer = f"traffic #{i} - traffic_get(id, offset) reads it back]"
         assert f"[compact: http_request → {pointer}" in m["content"]
         assert untrusted.is_wrapped(m["content"])
     for i, m in enumerate(tools[2:], start=3):
@@ -305,7 +305,7 @@ def test_old_tool_calls_fold_to_stubs_and_pointers():
 def test_history_is_append_only_between_folds():
     """The prefix freeze: a provider's prefix cache serves a request only up
     to the first byte that changed since the last call, so between folds the
-    history must grow by append only. A fold rewrites the stale block once —
+    history must grow by append only. A fold rewrites the stale block once -
     and its pointers are frozen: their bytes are never minted twice."""
     messages = [{"role": "system", "content": "sys"}]
     refs = {}
@@ -338,7 +338,7 @@ def test_history_is_append_only_between_folds():
         assert not _compact_history(messages, refs, fold_at=10**9)
         assert changed_since(snapshot) == []
 
-    # the fold: exactly the stale block changes — payloads stubbed,
+    # the fold: exactly the stale block changes - payloads stubbed,
     # results pointed, nothing else touched
     snapshot = copy.deepcopy(messages)
     add_turn(4, 300)
@@ -377,7 +377,7 @@ def test_tool_results_trim_but_keep_the_pointer():
     assert len(msg["content"]) <= RESULT_LIMIT + 160
     # the pointer to the full record survives the framing; the frame closes
     assert (
-        "…[truncated: traffic #8 — traffic_get(id, offset) reads it back]"
+        "…[truncated: traffic #8 - traffic_get(id, offset) reads it back]"
         in msg["content"]
     )
     assert untrusted.is_wrapped(msg["content"])
@@ -386,7 +386,7 @@ def test_tool_results_trim_but_keep_the_pointer():
 def test_long_tour_stays_flat_and_rereads_through_the_store(project):
     """Seven probes and a reread: by the end, old results have compacted to
     pointers, the full exchange is still reachable through traffic_get, and
-    each turn pays for the work at hand — not for everything ever seen."""
+    each turn pays for the work at hand - not for everything ever seen."""
     body = b'{"blob": "' + b"x" * 8000 + b'"}'
     llm = FakeLLM(
         worker=[
@@ -417,15 +417,15 @@ def test_long_tour_stays_flat_and_rereads_through_the_store(project):
     assert all("[compact: " not in m["content"][:200] for m in recent)
     assert any("traffic #1" in m["content"] for m in old)  # pointers carry the where
     assert any('"resp_body"' in m["content"] for m in recent)  # reread landed
-    # flat payload: bounded by the fold bar + keep window + one exchange —
+    # flat payload: bounded by the fold bar + keep window + one exchange -
     # not growing with every exchange the worker has ever seen
     sizes = [sum(len(m["content"] or "") for m in msgs) for msgs in llm.seen]
     assert max(sizes) < FOLD_AT + COMPACT_KEEP_TURNS * RESULT_LIMIT + 8_000
 
 
 def test_traffic_get_rereads_the_response_not_the_request(project):
-    """The request a reread used to carry was the model's own — the
-    arguments are still in the assistant message above — so the reread is
+    """The request a reread used to carry was the model's own - the
+    arguments are still in the assistant message above - so the reread is
     the response plus the label of what it answers. The full request stays
     in traffic: the operator's eye and quote verification read it from
     the store, never off the wire."""
@@ -447,7 +447,7 @@ def test_traffic_get_rereads_the_response_not_the_request(project):
 
 def test_a_big_body_arrives_whole(project):
     """No dumb size cut at birth: the body rides whole and the optional
-    local filter is the only cut — it needs everything to keep what
+    local filter is the only cut - it needs everything to keep what
     matters. traffic_get holds the windows for the rest."""
     engine = make_engine(project, FakeLLM(), handler=wire(body=b"x" * 20_000))
     ctx = WriteContext(store=engine.store, actor="worker#1", role="worker")
@@ -465,7 +465,7 @@ def test_a_big_body_arrives_whole(project):
 
 
 def test_a_small_body_rides_whole_with_no_pointer(project):
-    """Small bodies are data — they ride whole and no pointer appears."""
+    """Small bodies are data - they ride whole and no pointer appears."""
     engine = make_engine(project, FakeLLM(), handler=wire(body=b'{"ok": true}'))
     ctx = WriteContext(store=engine.store, actor="worker#1", role="worker")
     out = engine._run_tool(
@@ -502,7 +502,7 @@ def test_traffic_get_reads_a_body_back_in_windows(project):
 
 def test_silence_gets_wrap_up_chance_then_honest_settle(project):
     """A worker that stops talking mid-intent must not vanish: the engine
-    offers the wrap-up, then settles the claim honestly — exhausted when
+    offers the wrap-up, then settles the claim honestly - exhausted when
     nothing was recorded, never a hollow done."""
 
     class QuietLLM(FakeLLM):
@@ -609,7 +609,7 @@ def test_planner_silence_adds_nothing(project):
 
 def test_opening_is_compact_and_clockless(project):
     """The opening rides every turn of the intent, so it pays twice: compact
-    JSON (no indentation bytes) and no clock fields — the model has no clock
+    JSON (no indentation bytes) and no clock fields - the model has no clock
     to weigh timestamps, they are pure resend cost."""
     engine = make_engine(project, FakeLLM())
     _system, opening = engine._worker_opening({"id": 1, "payload": {"summary": "s"}})
@@ -622,7 +622,7 @@ def test_opening_is_compact_and_clockless(project):
 
 def test_the_exchange_is_kept_by_default(project):
     """llm trace is on by default: a metering-only run cannot be audited
-    after the fact — the trace is the readable face of what the model was
+    after the fact - the trace is the readable face of what the model was
     shown and did."""
     llm = FakeLLM(worker=[turn(("intent_settle", {"state": "done"}))])
     engine = make_engine(project, llm)
@@ -723,7 +723,7 @@ def test_budget_spent_buys_write_back_not_more_probing(project):
     engine.stop()
     assert settle_state(project, nid) == "done"
 
-    # the budget forced the wrap-up before the third probe — and told the
+    # the budget forced the wrap-up before the third probe - and told the
     # model why: this is the final write-back, not a low turn budget
     assert any("TOUR BUDGET IS SPENT" in (m["content"] or "") for m in llm.seen[2])
     # the probe came back refused; the write-back in the same batch landed
@@ -814,7 +814,7 @@ def test_graph_brief_reflects_only_what_changed_since_the_opening(project):
 def test_the_roster_never_changes_within_a_conversation(project):
     """The tools array rides the provider's prefix cache: a roster that
     changes inside a conversation re-prices the whole history at full
-    input rate. What a conversation starts with, it keeps — including the
+    input rate. What a conversation starts with, it keeps - including the
     settle tool the worker prompt promises from turn one."""
 
     class ToolSpy(FakeLLM):
@@ -841,8 +841,8 @@ def test_the_roster_never_changes_within_a_conversation(project):
 
 def test_the_retest_door_opens_on_the_store_record(project):
     """The one gated door is the one that stays shut for a whole tour: a
-    verdict is meaningless until a retest is underway, and the store — not
-    hope — says one is."""
+    verdict is meaningless until a retest is underway, and the store - not
+    hope - says one is."""
     engine = make_engine(project, FakeLLM())
     assert engine._shut_doors() == {"retest_verdict"}
     fid = engine.store.add_node("finding", "confirmed", {"title": "x"})
@@ -909,11 +909,11 @@ def test_the_address_door_is_never_filtered(project):
     )
     assert out["filtered"] is True
     back = probe(engine, "traffic_get", {"id": out["traffic_id"]})
-    assert back["resp_body"] == FILTER_BODY.decode()  # whole — the truth
+    assert back["resp_body"] == FILTER_BODY.decode()  # whole - the truth
 
 
 def test_without_the_filter_the_result_is_unchanged(project):
-    """The regression pin: no [tool_filter] in config, no difference — the
+    """The regression pin: no [tool_filter] in config, no difference - the
     body rides whole with no cut markers and no new fields."""
     engine = make_engine(project, FakeLLM(), handler=wire(200, FILTER_BODY))
     out = probe(
@@ -929,7 +929,7 @@ def test_without_the_filter_the_result_is_unchanged(project):
 
 def test_dns_resolve_batches_and_refuses_out_of_scope(project, monkeypatch):
     """One call maps a candidate list to addresses or null, and an
-    out-of-scope name is refused before any lookup — scope is consent even
+    out-of-scope name is refused before any lookup - scope is consent even
     for a resolution."""
     looked_up: list[str] = []
 
@@ -954,7 +954,7 @@ def test_dns_resolve_batches_and_refuses_out_of_scope(project, monkeypatch):
 
 def test_dead_probes_steer_the_worker_off_a_failing_loop(project):
     """A run of probes that never reach the wire injects DEAD_PROBES once and
-    logs the steer — the mechanical backstop under the prompt, so a hostname
+    logs the steer - the mechanical backstop under the prompt, so a hostname
     sweep cannot grind to the turn cap one dead guess at a time."""
     import buglight.engine as engine_mod
 

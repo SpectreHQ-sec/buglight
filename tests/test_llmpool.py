@@ -1,5 +1,5 @@
 """LLM failover: the tour keeps going when one endpoint doesn't. Every test
-here is a rule of the chain — a member that lies dead must not cost the
+here is a rule of the chain - a member that lies dead must not cost the
 intent its claim, and a flapping member must not eat the tour."""
 
 import pytest
@@ -25,7 +25,7 @@ class FakeClock:
 
 
 class FakeClient:
-    """Scripted member: each call pops a step — 'ok' or the error text."""
+    """Scripted member: each call pops a step - 'ok' or the error text."""
 
     def __init__(self, nick, script):
         self.nick = nick
@@ -92,7 +92,7 @@ def test_cool_off_escalates_with_consecutive_failures():
 
 def test_quota_demotion_is_permanent():
     pool, clients, clock = make_pool(
-        {"main": ["t: quota exhausted — fund the account"], "backup": ["ok"]}
+        {"main": ["t: quota exhausted - fund the account"], "backup": ["ok"]}
     )
     pool.chat([])
     clock.advance(10**6)  # long after any cool-off

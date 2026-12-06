@@ -1,7 +1,7 @@
 """Config: where projects live (global), and how one engagement reaches out
 (per project). The split is the contract.
 
-``~/.config/buglight/config.toml`` names the workspace and nothing else — it is
+``~/.config/buglight/config.toml`` names the workspace and nothing else - it is
 the one thing that cannot live inside a project, because it is how projects
 are found. Everything an engagement sends or spends with lives in
 ``<project>/.buglight/config.toml``: identities, LLM profiles (a local model
@@ -14,7 +14,7 @@ not a fallback: silently ignoring it would send without the H1 header the
 operator believes is configured; silently using it would leak one program's
 accounts into another.
 
-The store holds fingerprints, never values — a credential appears in its
+The store holds fingerprints, never values - a credential appears in its
 project's config file and nowhere else. ``buglight init`` creates that file
 0600 with every section commented out.
 
@@ -118,7 +118,7 @@ class ToolFilterConfig:
 @dataclass(frozen=True)
 class MailboxProfile:
     """One IMAP account behind one or more identities' mail. The password
-    is this file only — the agent names the identity and never sees it."""
+    is this file only - the agent names the identity and never sees it."""
 
     nick: str
     host: str = ""
@@ -141,7 +141,7 @@ class LLMProfile:
 
 @dataclass(frozen=True)
 class OASTProfile:
-    """One interactsh server. A missing url is the public default — the
+    """One interactsh server. A missing url is the public default - the
     point is zero setup; own or public, any interactsh server works."""
 
     nick: str
@@ -180,11 +180,11 @@ PROJECT_FILE = "config.toml"  # inside <project>/.buglight/, next to the store
 PROJECT_SECTIONS = ("identity", "llm", "oast", "mailbox", "egress", "tool_filter")
 
 PROJECT_TEMPLATE = """\
-# .buglight/config.toml — how THIS engagement reaches out. Secrets live here.
+# .buglight/config.toml - how THIS engagement reaches out. Secrets live here.
 #
 # Nothing is inherited from ~/.config/buglight/config.toml (that file only
 # names the workspace). Every section below is optional; uncomment what the
-# program needs. This file is created 0600 — keep it that way.
+# program needs. This file is created 0600 - keep it that way.
 
 # [egress.headers]                  # rides on EVERY request sent
 # User-Agent = "hackerone/yourname" # researcher identification the program asks for
@@ -244,7 +244,7 @@ def load_workspace(path: Path | None = None) -> Workspace:
     if stray:
         names = ", ".join(f"[{s}]" for s in stray)
         raise ConfigError(
-            f"{p}: {names} belong to a project, not the global config — move "
+            f"{p}: {names} belong to a project, not the global config - move "
             f"them into <project>/.buglight/{PROJECT_FILE} of each engagement "
             "that uses them; the global file keeps only [workspace]"
         )
@@ -276,7 +276,7 @@ def load(path: Path) -> Config:
     doc = _parse(p)
     if "workspace" in doc:
         raise ConfigError(
-            f"{p}: [workspace] is global — it is how projects are found, so "
+            f"{p}: [workspace] is global - it is how projects are found, so "
             f"it lives in {config_path()}"
         )
 
@@ -326,7 +326,7 @@ def load(path: Path) -> Config:
         )
 
     # [egress.headers] rides on every request the workbench sends. Name
-    # and value are both strings — a table here is a typo, not a header
+    # and value are both strings - a table here is a typo, not a header
     egress_headers: dict[str, str] = {}
     for name, value in doc.get("egress", {}).get("headers", {}).items():
         if not isinstance(value, str):
@@ -341,7 +341,7 @@ def load(path: Path) -> Config:
         llm_nick = str(raw.get("llm", ""))
         if not llm_nick:
             raise ConfigError(
-                f"{p}: tool_filter.llm is required — which [llm.<nick>] runs the filter"
+                f"{p}: tool_filter.llm is required - which [llm.<nick>] runs the filter"
             )
         tool_filter = ToolFilterConfig(
             llm=llm_nick,

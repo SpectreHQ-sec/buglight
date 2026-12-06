@@ -3,7 +3,7 @@ else; identities, LLM profiles (a local one included), mailboxes, OAST servers,
 wire headers and the tool filter belong to one project's
 ``.buglight/config.toml``, with no inheritance between projects.
 
-A missing file is fine; a malformed or misplaced section is not — a typo in a
+A missing file is fine; a malformed or misplaced section is not - a typo in a
 file holding secrets must never be papered over, and a section left in the
 old global place must not be silently dropped."""
 
@@ -98,7 +98,7 @@ def test_init_writes_a_private_inert_template(tmp_path):
 
 def test_projects_share_nothing(tmp_path):
     """Two programs, two configs: one program's accounts and header never
-    ride on the other's requests — there is no layer to inherit from."""
+    ride on the other's requests - there is no layer to inherit from."""
     a = project_mod.init_project("acme", tmp_path)
     b = project_mod.init_project("globex", tmp_path)
     a.config_path.write_text(
@@ -113,7 +113,7 @@ def test_projects_share_nothing(tmp_path):
 
 
 def test_egress_headers_are_parsed(tmp_path):
-    """The researcher identification some programs expect on the wire —
+    """The researcher identification some programs expect on the wire -
     optional, and any name the program asks for, not just User-Agent."""
     p = tmp_path / "config.toml"
     p.write_text(
@@ -131,7 +131,7 @@ X-Buglight-Engagement = "crypto-com"
 
 
 def test_egress_header_values_must_be_strings(tmp_path):
-    # a table under [egress.headers] is a typo, not a header — same rule
+    # a table under [egress.headers] is a typo, not a header - same rule
     # as the rest of the file: loud error over silent papering
     p = tmp_path / "config.toml"
     p.write_text("[egress.headers]\nUser-Agent = { oops = true }\n")
@@ -178,7 +178,7 @@ ssl = false
 
 
 def test_tool_filter_section_is_the_switch(tmp_path):
-    """Absent, the feature does not exist — every result rides as it always
+    """Absent, the feature does not exist - every result rides as it always
     has. Present, it is on with its dial; the model it uses is an ordinary
     [llm.<nick>] profile (a local server speaks the same API)."""
     p = tmp_path / "config.toml"

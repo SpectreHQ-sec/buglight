@@ -1,7 +1,7 @@
 """Run settings: the engine dial is kept per project in .buglight/run.toml.
 
 A missing file is the defaults; a saved one round-trips exactly; anything
-malformed or out of range is refused with the file named — never clamped,
+malformed or out of range is refused with the file named - never clamped,
 because a clamp starts a tour the human did not dial."""
 
 import pytest
@@ -34,7 +34,7 @@ def test_save_round_trips(tmp_path):
 
 
 def test_merge_keeps_what_is_not_given():
-    """None means 'the saved value' — a partial start never resets the dial."""
+    """None means 'the saved value' - a partial start never resets the dial."""
     base = runconfig.RunSettings(noise="stealth", llm="cheap")
     out = runconfig.merge(base, {"workers": 4, "noise": None, "llm_trace": False})
     assert (out.noise, out.llm, out.workers, out.llm_trace) == (

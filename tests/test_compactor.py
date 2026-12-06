@@ -4,7 +4,7 @@ The compactor folds cold nodes into digest conclusions (compactor.py).
 What these tests pin down: the digest
 round trip on the store, the ≥R aging feeding minor folds, major's
 signature reconciliation (reuse / supersede / re-fold), the commit-time
-liveness recheck, budget gating — and that the brief reads the folded
+liveness recheck, budget gating - and that the brief reads the folded
 region as digests while node_read still reaches every member."""
 
 import pytest
@@ -56,7 +56,7 @@ def make_compactor(store, chat, **kw):
 
 
 def seed_cold_chain(store):
-    """A settled intent with two facts under it — a connected cold block."""
+    """A settled intent with two facts under it - a connected cold block."""
     i = store.add_node("intent", "done", {"summary": "test authz on /api"})
     f1 = store.record_fact(i, "ids are sequential", source="target_response")
     f2 = store.record_fact(i, "no rate limit on login", source="tool_output")
@@ -89,7 +89,7 @@ def test_digest_round_trip_and_supersede(store):
     assert [d["id"] for d in store.active_digests()] == [did]
 
     store.supersede_digests([did])
-    # the fold bookkeeping moved; the node itself remains — nothing destroyed
+    # the fold bookkeeping moved; the node itself remains - nothing destroyed
     assert store.covered_members() == {}
     assert store.active_digests() == []
     row = store.db.execute("SELECT state FROM node WHERE id=?", (did,)).fetchone()
@@ -295,7 +295,7 @@ def test_brief_reads_the_folded_region_as_digests(store):
     assert [m["id"] for m in detail["members"]] == sorted([i, f1, f2])
     assert detail["members"][0]["text"]  # each member still reads whole
 
-    # and a revived member reappears in the flat list — covered is not lost
+    # and a revived member reappears in the flat list - covered is not lost
     follow = store.add_node("intent", "running", {"summary": "follow the ids"})
     store.add_edge(f2, follow, "spawns")
     ov = queries.overview(store, brief=True)

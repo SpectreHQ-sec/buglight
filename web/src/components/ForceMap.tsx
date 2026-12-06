@@ -18,10 +18,10 @@ import {
 import type { GraphEdge, GraphNode } from "../api";
 
 /** The map: nodes under gravity, goals as the suns. d3-force owns the
- *  physics (charge, springs, collision), canvas owns the pixels — a map
+ *  physics (charge, springs, collision), canvas owns the pixels - a map
  *  with hundreds of nodes must not live in the DOM. The simulation is
  *  ticked by hand so pause means pause: nothing moves unless a human
- *  moves it. Positions survive live updates — the tour grows the graph
+ *  moves it. Positions survive live updates - the tour grows the graph
  *  around you without the map exploding back into place. */
 
 export type MapSettings = {
@@ -135,7 +135,7 @@ export default function ForceMap({
   pausedRef.current = paused;
   selectRef.current = onSelect;
 
-  // (re)build the simulation when the shape really changes — a refresh with
+  // (re)build the simulation when the shape really changes - a refresh with
   // the same data must not move a single pixel
   useEffect(() => {
     const visible = nodes.filter((n) => !hidden.has(n.kind));
@@ -184,7 +184,7 @@ export default function ForceMap({
       return node;
     });
 
-    // goals are pinned suns — one at the center, several on a wide ring so
+    // goals are pinned suns - one at the center, several on a wide ring so
     // their gravity wells stay separate instead of tangling into one knot
     const goals = simNodes.filter((n) => n.kind === "goal");
     const ring = Math.max(120, goals.length * 55);
@@ -231,7 +231,7 @@ export default function ForceMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes, edges, hidden, reheat]);
 
-  // slider changes reach into the live simulation — no rebuild, no jump
+  // slider changes reach into the live simulation - no rebuild, no jump
   useEffect(() => {
     const sim = simRef.current;
     if (!sim) return;

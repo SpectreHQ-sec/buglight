@@ -1,6 +1,6 @@
 """Read-side of the store: one query layer, two faces (MCP tools, REST).
 
-Every function takes an open Store and returns plain dicts/lists — the same
+Every function takes an open Store and returns plain dicts/lists - the same
 shapes the MCP tools and the HTTP API hand out, so the UI, the agents and the
 CLI all see one contract. Reads never write; the engine's write tools are a
 separate layer.
@@ -46,14 +46,14 @@ def _localts(ts):
 BRIEF_TEXT = 160  # one direction told apart from the others at a glance
 
 # what the agents' brief drops from a row: clocks (the model has none to
-# weigh them against) and todos (the planner's own notes — node_read has them)
+# weigh them against) and todos (the planner's own notes - node_read has them)
 _BRIEF_DROP = ("todos", "updated_at", "created_at", "heartbeat_at")
 
 
 def _gist(text: str, node_id: int) -> str:
     """Agent-written row text, capped, with the cut marked: the store is the
     record and node_read #id holds the whole text. A direction needs to be
-    tellable from its neighbours, not read in full — 160 is enough to."""
+    tellable from its neighbours, not read in full - 160 is enough to."""
     text = str(text or "")
     if len(text) <= BRIEF_TEXT:
         return text
@@ -62,7 +62,7 @@ def _gist(text: str, node_id: int) -> str:
 
 def _as_brief(rows: list[dict]) -> list[dict]:
     """The agents' face of a row list: _BRIEF_DROP keys out, text gisted.
-    Human steering (hints) never comes through here — the operator's words
+    Human steering (hints) never comes through here - the operator's words
     ride whole."""
     return [
         {
@@ -76,7 +76,7 @@ def _as_brief(rows: list[dict]) -> list[dict]:
 
 def _collapse(rows: list[dict], seen: list[dict]) -> tuple[list[dict], list[int]]:
     """A reader already briefed on these rows gets only what changed; the
-    rest collapses to ids. What is missing here is not lost — it is still
+    rest collapses to ids. What is missing here is not lost - it is still
     standing in the brief it was given."""
     was = {r.get("id"): r for r in seen}
     changed: list[dict] = []
@@ -113,7 +113,7 @@ def cold_graph(store: Store) -> ColdGraph:
 def folded_cold(store: Store) -> set[int]:
     """Node ids hidden inside an active digest AND still cold. The render-
     time revival check: a covered member that became hot again (a live intent
-    derived from it) must reappear — so a member folds out of the flat lists
+    derived from it) must reappear - so a member folds out of the flat lists
     only when it is covered and cold."""
     covered = store.covered_members()
     if not covered:
@@ -160,9 +160,9 @@ def overview(
     """The one call that replaces a page of reads.
 
     brief=True is the planner/worker shape: goals, live work, the last facts
-    and findings, open hypotheses — enough to act without reading traces.
+    and findings, open hypotheses - enough to act without reading traces.
     Agent-written rows read as gists (the cut is marked; node_read holds the
-    whole text) and clocks stay out — the model has no clock. baseline = the
+    whole text) and clocks stay out - the model has no clock. baseline = the
     situation a reader was already briefed with: goals and hints it already
     holds collapse to as_briefed ids, and only what changed is resent.
     """
@@ -202,7 +202,7 @@ def overview(
     ]
 
     # Hints steer as long as they are active. The planner/worker brief (and
-    # anything else calling brief=True) only ever sees active hints — a
+    # anything else calling brief=True) only ever sees active hints - a
     # closed one is history for the human, not steering. The full view
     # (the UI) keeps them all, like goals.
     out["hints"] = [
@@ -250,7 +250,7 @@ def overview(
 
     # The brief is the agents' face: what is folded into a cold digest and
     # still cold shows through cold_digests below, not as loose rows. The
-    # full (UI) view keeps every row — the human's window never hides one.
+    # full (UI) view keeps every row - the human's window never hides one.
     folded = folded_cold(store) if brief else set()
 
     out["open_hypotheses"] = [
@@ -395,7 +395,7 @@ def node_detail(store: Store, node_id: int) -> dict:
     ]
     if row["kind"] == "digest":
         # the exit from the folded cold region: the digest body plus its
-        # members — each one still readable whole, nothing was destroyed
+        # members - each one still readable whole, nothing was destroyed
         p = _payload(row)
         out["body"] = p.get("body", "")
         out["generation"] = p.get("generation", 1)
@@ -639,7 +639,7 @@ def traffic_search(
 
 
 def traffic_exchange(store: Store, tid: int, body_limit: int = 100_000) -> dict | None:
-    """One captured exchange in full — headers and bodies on both sides.
+    """One captured exchange in full - headers and bodies on both sides.
     The operator's eye on the wire (UI expand row); the bodies come from the
     blob store, each capped at body_limit with a truncation flag."""
     row = store.db.execute("SELECT * FROM traffic WHERE id=?", (tid,)).fetchone()
@@ -673,7 +673,7 @@ def traffic_exchange(store: Store, tid: int, body_limit: int = 100_000) -> dict 
 
 
 def facts(store: Store, q: str = "", limit: int = 50) -> list[dict]:
-    """The tour's consolidated observations, newest first — the human's
+    """The tour's consolidated observations, newest first - the human's
     view of what the run has learned. q matches summary/detail; the full
     node (lineage, evidence, anchored assets) is one node_detail away."""
     limit = max(1, min(int(limit), 500))
@@ -707,7 +707,7 @@ def facts(store: Store, q: str = "", limit: int = 50) -> list[dict]:
 
 
 def graph_map(store: Store) -> dict:
-    """The whole graph as nodes and edges for the map view — kind, label and
+    """The whole graph as nodes and edges for the map view - kind, label and
     state per node, rel per edge, asset anchors as edges. The physics is the
     UI's problem; this hands over the shape and nothing else."""
     nodes = []
@@ -796,7 +796,7 @@ def llm_calls(store: Store, limit: int = 50) -> list[dict]:
 # ------------------------------------------------------------- llm stats
 
 # Trace anatomy buckets: where a prompt's characters live. The question the
-# stats answer is 'what is the model being fed, and which part of it grows' —
+# stats answer is 'what is the model being fed, and which part of it grows' -
 # static instructions, live history, tool output, or its own past words.
 ANATOMY_BUCKETS = ("system", "user", "assistant", "tool", "schemas")
 
@@ -925,7 +925,7 @@ def llm_stats(store: Store, run_id: int | None = None) -> dict:
 
 def _trace_anatomy(trace: str) -> dict[str, int]:
     """Characters per message role in one traced prompt, serialized the way
-    they are billed. Schemas are not in the trace — llm_stats counts them
+    they are billed. Schemas are not in the trace - llm_stats counts them
     from the roster the role was sent."""
     try:
         msgs = json.loads(trace).get("messages") or []

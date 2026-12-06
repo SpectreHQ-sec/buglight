@@ -1,4 +1,4 @@
-"""The tool-result filter: cut only, never rewrite — and that contract is
+"""The tool-result filter: cut only, never rewrite - and that contract is
 mechanical, not a promise. The fragments a local model keeps are verified
 verbatim against the source and in source order; anything unverifiable
 discards the whole filter result and the source travels unchanged. The
@@ -14,13 +14,13 @@ from buglight.tool_filter import ToolFilter, build
 
 SRC = (
     "<nav>" + "menu-item " * 300 + "</nav>"
-    'ERROR: syntax error at or near "\'" — sqlmap-adjacent trace'
+    'ERROR: syntax error at or near "\'" - sqlmap-adjacent trace'
     "<footer>" + "legal boilerplate " * 300 + "</footer>"
 )
 
 
 class FakeLLM:
-    """One canned answer. ``boom`` simulates the filter model being down —
+    """One canned answer. ``boom`` simulates the filter model being down -
     the one failure mode that must never reach the wire as data loss."""
 
     def __init__(self, content=None, boom=False):
@@ -43,9 +43,9 @@ def keep(*frags):
 
 
 def test_noise_is_cut_fragments_ride_verbatim():
-    llm = FakeLLM(keep('ERROR: syntax error at or near "\'" — sqlmap-adjacent trace'))
+    llm = FakeLLM(keep('ERROR: syntax error at or near "\'" - sqlmap-adjacent trace'))
     f = ToolFilter(llm, min_chars=10)
-    out = f.apply(SRC, where="traffic #7 — traffic_get(id, offset) reads it back")
+    out = f.apply(SRC, where="traffic #7 - traffic_get(id, offset) reads it back")
     assert "ERROR: syntax error" in out  # what matters survives, verbatim
     assert "menu-item" not in out  # chrome is gone
     assert len(out) < len(SRC)  # the cut is real
@@ -68,7 +68,7 @@ def test_fragments_must_be_in_source_order():
 
 
 def test_a_rewrite_is_not_a_cut():
-    # the fragment must exist in the source — a reworded line is not kept
+    # the fragment must exist in the source - a reworded line is not kept
     llm = FakeLLM(keep("ERROR: syntax error with extra words appended"))
     f = ToolFilter(llm, min_chars=10)
     assert f.apply(SRC, where="x") == SRC
@@ -79,7 +79,7 @@ def test_empty_keep_is_the_honest_maximal_cut():
     # goes, the address of the full record stays
     llm = FakeLLM(keep())
     f = ToolFilter(llm, min_chars=10)
-    out = f.apply(SRC, where="traffic #7 — traffic_get(id, offset) reads it back")
+    out = f.apply(SRC, where="traffic #7 - traffic_get(id, offset) reads it back")
     assert out.strip().startswith("…[cut")
     assert f"cut {len(SRC)} chars" in out  # the whole body went
     assert "traffic #7" in out  # what is cut stays reachable

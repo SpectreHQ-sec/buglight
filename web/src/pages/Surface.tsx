@@ -27,7 +27,7 @@ function ScopeEditor({ project }: { project: string }) {
   return (
     <section style={{ marginTop: 0 }}>
       <div className="section-head">
-        <h2>scope.toml — the consent</h2>
+        <h2>scope.toml - the consent</h2>
         <span className="hint">exclusions win; no match is denied by default</span>
       </div>
       <div className="card">
@@ -42,7 +42,7 @@ function ScopeEditor({ project }: { project: string }) {
         />
         <div className="card-row" style={{ marginTop: 8 }}>
           <span className="dim">
-            {saved && !error && <span style={{ color: "var(--green)" }}>saved — effective immediately</span>}
+            {saved && !error && <span style={{ color: "var(--green)" }}>saved - effective immediately</span>}
             {error && <span style={{ color: "var(--red)" }}>{error}</span>}
           </span>
           <button className="button primary" onClick={save}>
@@ -54,7 +54,7 @@ function ScopeEditor({ project }: { project: string }) {
   );
 }
 
-/** What exists, and what has been examined — including the negatives. */
+/** What exists, and what has been examined - including the negatives. */
 export default function Surface() {
   const { project } = useParams();
   const [assets, setAssets] = useState<Asset[]>([]);

@@ -178,7 +178,7 @@ def test_429_parks_everyone_and_retries_after(store, tmp_path):
 
 def test_extra_headers_ride_on_every_hit_and_win(store, tmp_path):
     """Configured identification is the operator's voice: present on every
-    wire hit — including a retry — and not sheddable by what the model
+    wire hit - including a retry - and not sheddable by what the model
     (or a login session) puts in the request."""
     seen = []
     state = {"n": 0}

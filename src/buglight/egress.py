@@ -2,7 +2,7 @@
 
 Every request that touches a target goes through here, and here only: the
 scope check (the consent), the noise governor (pacing), and the capture (what
-happened lands in the store). There is no MITM in the default path — the
+happened lands in the store). There is no MITM in the default path - the
 client knows the request and the response by definition, so the capture *is*
 the record.
 
@@ -10,18 +10,18 @@ Discipline enforced here, not in a prompt:
 
 - **scope first**: a URL the scope refuses is never sent, and the refusal is
   an exception, not a warning;
-- **pacing**: one governor per project — per-host token bucket, jitter,
+- **pacing**: one governor per project - per-host token bucket, jitter,
   in-flight caps, backoff on 429/503 honoring Retry-After. A 429 seen by one
   caller slows everyone, because there is one door;
 - **capture**: request/response bodies are content-addressed blobs, headers
-  land in traffic; secret-bearing header values are replaced by fingerprints —
+  land in traffic; secret-bearing header values are replaced by fingerprints -
   the store holds fingerprints, never values;
 - **identity**: a request may name an account from the project config; the
   credentials are injected here and never reach the agent, a tool result or
-  the store. Two identities are the point — cross-account tests (IDOR,
+  the store. Two identities are the point - cross-account tests (IDOR,
   privilege) switch mid-conversation and every request carries who sent it;
 - **quiet**: a cached GET answers repeats without a second request, but
-  never across identities — that would forge evidence.
+  never across identities - that would forge evidence.
 
 The governor's clock is injectable so tests do not sleep.
 """
@@ -91,12 +91,12 @@ class Capture:
 
 
 class IdentityVault:
-    """Named credentials from the project config — the only place values live.
+    """Named credentials from the project config - the only place values live.
 
     The agent names an identity ("acme-user-a") and nothing more. The values
     never leave this object: not into a prompt, not into a tool result, not
-    into the store. Form identities get a real login flow here — credentials
-    go in, a session comes out — and the login request itself is captured
+    into the store. Form identities get a real login flow here - credentials
+    go in, a session comes out - and the login request itself is captured
     with a redacted body."""
 
     def __init__(self, identities: dict[str, Identity] | None = None):
@@ -123,7 +123,7 @@ class IdentityVault:
             return dict(self._sessions[name]) if name in self._sessions else None
 
     def drop(self, name: str) -> None:
-        """Forget a session (it expired — 401/403 said so)."""
+        """Forget a session (it expired - 401/403 said so)."""
         with self._lock:
             self._sessions.pop(name, None)
 
@@ -144,7 +144,7 @@ class IdentityVault:
 
     def log_in(self, egress: Egress, name: str) -> dict[str, str]:
         """The form flow: POST the credentials, keep the session cookie.
-        One login per identity at a time — two workers on the same account
+        One login per identity at a time - two workers on the same account
         share one session."""
         ident = self.resolve(name)
         if ident.kind != "form":
@@ -152,7 +152,7 @@ class IdentityVault:
         url = str(ident.data.get("url", ""))
         if not url:
             raise IdentityUnknown(
-                f"identity {name!r}: kind 'form' needs data.url — where to "
+                f"identity {name!r}: kind 'form' needs data.url - where to "
                 f"log in is configuration, not something to discover"
             )
         with self._lock_for(name):
@@ -293,7 +293,7 @@ class Egress:
         )
         self.vault = IdentityVault(identities)
         # operator's voice on the wire: researcher identification some
-        # programs expect. Applied last, at the wire — a request cannot
+        # programs expect. Applied last, at the wire - a request cannot
         # shed it, whatever headers the model or a session bring
         self.extra_headers = dict(extra_headers or {})
         self._cache: dict[tuple[str, str, str | None], tuple[float, Capture]] = {}
@@ -320,7 +320,7 @@ class Egress:
         on_behalf_of: str | None = None,
     ) -> Capture:
         """``on_behalf_of`` attributes the row to an identity without using
-        its credentials — the login flow's own request."""
+        its credentials - the login flow's own request."""
         method = method.upper()
         if isinstance(body, str):
             body = body.encode("utf-8")  # tool calls arrive as JSON strings
@@ -381,7 +381,7 @@ class Egress:
                 and not fresh_login
                 and capture.status in (401, 403)
             ):
-                # the session expired: one re-login, one retry — and the 401
+                # the session expired: one re-login, one retry - and the 401
                 # stays in traffic, the expiry is evidence too
                 self.vault.drop(identity)
                 req_headers.update(self.vault.log_in(self, identity))
@@ -407,7 +407,7 @@ class Egress:
         return capture
 
     def _identity_row(self, ident: Identity) -> int:
-        """Which account sent this — fingerprint rows only, values never."""
+        """Which account sent this - fingerprint rows only, values never."""
         fp = fingerprint(f"{ident.login}\x00{ident.password}")
         row = self.store.db.execute(
             "SELECT id FROM identity WHERE fingerprint=?", (fp,)
@@ -490,7 +490,7 @@ class Egress:
         u = httpx.URL(url)
         if redact_body:
             # the exchange is evidence ("a login happened"); the credential
-            # body is not — it never reaches the blob store
+            # body is not - it never reaches the blob store
             req_sha = self._blob(REDACTED_BODY)
         else:
             req_sha = self._blob(req_body) if req_body else None
@@ -609,11 +609,11 @@ BODY_LIMIT = 8000
 
 
 def exchange_digest(cap: Capture, *, redact: bool) -> dict:
-    """One captured exchange as a tool result — shared by the engine's
+    """One captured exchange as a tool result - shared by the engine's
     http_request and the MCP face's send, so both report identically:
     status, the interesting headers, the body whole.
 
-    No dumb size cut at birth: a chopped body is garbage in, garbage out —
+    No dumb size cut at birth: a chopped body is garbage in, garbage out -
     the optional local filter is the only cut here, and it needs the whole
     body to keep what matters. ``redact`` strips session material when the
     exchange ran as a named identity: session management is the workbench's

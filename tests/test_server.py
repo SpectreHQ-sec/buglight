@@ -62,7 +62,7 @@ def test_unknown_project_and_node_are_404(client):
 
 
 def test_traffic_exchange_endpoint_shows_the_wire(client):
-    """The UI's expand row: the full exchange, or 404 — never a hole."""
+    """The UI's expand row: the full exchange, or 404 - never a hole."""
     ex = client.get("/api/projects/acme/traffic/1")
     assert ex.status_code == 200
     body = ex.json()
@@ -104,7 +104,7 @@ def test_llm_calls_face(client, tmp_path):
 
 
 def test_llm_stats_face(client, tmp_path):
-    """The spend board over REST: totals, anatomy, per-actor — the numbers
+    """The spend board over REST: totals, anatomy, per-actor - the numbers
     the optimization work reads."""
     proj = project_mod.get_project("acme", tmp_path)
     with proj.store() as s:
@@ -136,7 +136,7 @@ def test_scope_check_face(client, tmp_path):
 
 
 def test_mcp_endpoint_is_mounted(client):
-    # A bare GET /mcp is a long-lived SSE stream — the smoke test is a
+    # A bare GET /mcp is a long-lived SSE stream - the smoke test is a
     # JSON-RPC POST, which streamable HTTP answers and closes.
     r = client.post(
         "/mcp",
@@ -335,7 +335,7 @@ def test_engine_lifecycle(client, monkeypatch):
 
 def test_engine_start_reads_the_projects_own_config(client, tmp_path):
     """The profile is looked up in THIS project's .buglight/config.toml, and
-    the refusal names that file — not a global one that no longer holds it."""
+    the refusal names that file - not a global one that no longer holds it."""
     cfgp = tmp_path / "acme" / ".buglight" / "config.toml"
     cfgp.write_text("[llm.local]\nmodel = 'q'\nbase_url = 'http://127.0.0.1:1/v1'\n")
     r = client.post("/api/projects/acme/engine/start", json={"llm": "default"})

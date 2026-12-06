@@ -1,7 +1,7 @@
 """The read query layer: one contract for MCP, REST and the future UI.
 
 The seed graph exercises every shape: lineage, anchors, evidence, coverage,
-traffic, activity — so the tests assert real joins, not empty lists."""
+traffic, activity - so the tests assert real joins, not empty lists."""
 
 import json
 import os
@@ -108,7 +108,7 @@ def test_overview_carries_the_humans_hints(seeded):
         assert ov["hints"][0]["state"] == "active"
     assert "recent_activity" not in ov
 
-    # a closed hint is visible history for the human — and stops steering:
+    # a closed hint is visible history for the human - and stops steering:
     # the planner's brief only ever carries active hints
     seeded.db.execute("UPDATE node SET state='abandoned' WHERE id=?", (hid,))
     seeded.db.commit()
@@ -215,7 +215,7 @@ def test_assets_and_coverage(seeded):
 
 def test_llm_calls_expose_the_exchange(seeded):
     """What the model was shown and did: metering always, the trace when the
-    tour ran with it. Newest first — the last call is what just happened."""
+    tour ran with it. Newest first - the last call is what just happened."""
     seeded.db.execute(
         "INSERT INTO llm_call (actor, model, latency_ms, "
         "prompt_tokens, completion_tokens, status, trace) "
@@ -238,7 +238,7 @@ def test_llm_calls_expose_the_exchange(seeded):
 
 def test_llm_stats_anatomy_and_growth(seeded):
     """The spend board: metering says how much, traces say what for. The
-    anatomy bucket 'schemas' is the billed remainder no message explains —
+    anatomy bucket 'schemas' is the billed remainder no message explains -
     tool schemas ride in prompt_tokens but never in the trace."""
     trace = json.dumps(
         {

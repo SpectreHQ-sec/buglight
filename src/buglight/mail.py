@@ -1,14 +1,14 @@
 """Mailbox: a named identity can receive mail.
 
-The workbench does not run a mail server — it reads one. IMAP settings live
+The workbench does not run a mail server - it reads one. IMAP settings live
 under ``[mailbox.<nick>]`` in the project config, and a message belongs to the
 identity whose address it was sent to. What the agent sees is messages: they
 are target data, like any traffic row. What it never sees is the IMAP
-credential — that value lives in the config and stays there.
+credential - that value lives in the config and stays there.
 
 Like the OAST channel, fetching is on demand and the store is the record:
 ``mailbox_check`` pulls and stores, so nothing is fetched-and-forgotten.
-Verification mails are the point — a confirmation link or code is how an
+Verification mails are the point - a confirmation link or code is how an
 account becomes usable, and the same channel serves password resets when a
 flow needs them."""
 
@@ -26,7 +26,7 @@ from .config import MailboxProfile
 
 class MailError(RuntimeError):
     """The server said no, or said nothing we can read. The message says
-    why — and never carries the credential."""
+    why - and never carries the credential."""
 
 
 @dataclass(frozen=True)
@@ -145,7 +145,7 @@ def parse_message(raw: bytes) -> MailMessage:
 
 def _connect(profile: MailboxProfile):
     """A logged-in IMAP connection. Any failure is a MailError naming the
-    mailbox — the credential never appears in a message."""
+    mailbox - the credential never appears in a message."""
     try:
         if profile.ssl:
             conn = imaplib.IMAP4_SSL(profile.host, profile.port)

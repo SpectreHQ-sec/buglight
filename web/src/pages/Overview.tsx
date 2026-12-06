@@ -61,7 +61,7 @@ export default function OverviewPage() {
       <section>
         <div className="section-head">
           <h2>Hints</h2>
-          <span className="hint">steering for the workers — closed, never deleted</span>
+          <span className="hint">steering for the workers - closed, never deleted</span>
         </div>
         {ov.hints.length === 0 && <p className="dim">none yet</p>}
         {ov.hints.map((h) => (
@@ -185,10 +185,10 @@ export default function OverviewPage() {
                 {ov.findings.map((f) => (
                   <tr key={f.id} className="clickable"
                       onClick={() => navigate(`findings?node=${f.id}`)}>
-                    <td><span className={`badge badge-${f.severity ?? "none"}`}>{f.severity ?? "—"}</span></td>
+                    <td><span className={`badge badge-${f.severity ?? "none"}`}>{f.severity ?? "-"}</span></td>
                     <td>{f.title}</td>
                     <td>{f.class}</td>
-                    <td>{f.cvss_score ?? "—"}</td>
+                    <td>{f.cvss_score ?? "-"}</td>
                     <td>
                       <span className={`badge badge-${verificationBadge(f.verification)}`}>
                         {f.verification === "not_assessed" ? "not assessed" : f.verification}

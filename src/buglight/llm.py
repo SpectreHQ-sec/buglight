@@ -3,7 +3,7 @@
 Profiles live in the project config (``[llm.<nick>]``) with their secrets;
 nothing here knows about providers beyond "chat completions with tools".
 That covers OpenAI, the opendesign gateway, DeepSeek, GLM, Ollama, vLLM and
-the rest of the compatible herd — the engine speaks to this class only.
+the rest of the compatible herd - the engine speaks to this class only.
 
 Usage is counted on every call (prompt + completion tokens) because budgets
 are enforced against it, not estimated.
@@ -40,7 +40,7 @@ def _cached(usage_raw: dict) -> int:
     them in prompt_tokens_details.cached_tokens, DeepSeek in
     prompt_cache_hit_tokens, Anthropic-shape gateways in
     cache_read_input_tokens. Whichever a provider speaks, the hit count is
-    the number we want — the cache's value is invisible without it."""
+    the number we want - the cache's value is invisible without it."""
     details = usage_raw.get("prompt_tokens_details") or {}
     for key in ("cached_tokens", "prompt_cache_hit_tokens", "cache_read_input_tokens"):
         val = usage_raw.get(key) or details.get(key)
@@ -59,7 +59,7 @@ CACHE_INPUT_RATE = 0.1
 class Usage:
     prompt_tokens: int = 0
     completion_tokens: int = 0
-    # tokens served from the provider's prefix cache — billed at a
+    # tokens served from the provider's prefix cache - billed at a
     # fraction of input price but counted in prompt_tokens all the same
     cached_tokens: int = 0
 
@@ -71,7 +71,7 @@ class Usage:
     def billed(self) -> float:
         """What the usage costs, in full-price input-equivalent tokens: the
         meter counts what a call costs, not what it mentions. Cached input
-        rides the provider's prefix cache at CACHE_INPUT_RATE — a raw total
+        rides the provider's prefix cache at CACHE_INPUT_RATE - a raw total
         blows a tour budget on tokens nobody paid full price for."""
         hits = self.cached_tokens
         return (
@@ -134,7 +134,7 @@ class LLMClient:
     ) -> Reply:
         """One turn. ``messages`` is the OpenAI chat shape; ``tools`` is the
         JSON-schema tool list. Retries transport errors, unparseable bodies
-        and 429/5xx (honoring Retry-After) — a transient wire problem must
+        and 429/5xx (honoring Retry-After) - a transient wire problem must
         not cost the intent its claim. A quota-exhausted 429 is not
         transient and fails fast. ``attempts`` caps the tries: a caller that
         fails open (the filter) buys nothing by waiting thrice."""
@@ -168,7 +168,7 @@ class LLMClient:
                 continue
             if resp.status_code == 429 and _QUOTA_RE.search(resp.text):
                 raise LLMError(
-                    f"{self.profile.nick}: quota exhausted — fund the account "
+                    f"{self.profile.nick}: quota exhausted - fund the account "
                     f"or switch profile: {resp.text[:200]}"
                 )
             if resp.status_code == 429 or resp.status_code >= 500:

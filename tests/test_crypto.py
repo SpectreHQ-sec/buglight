@@ -1,7 +1,7 @@
 """crypto tool: the worker can mint the tokens a protocol target mandates.
 
-Each test is a round-trip against the real primitives — a signature that
-verifies, a JWE that decrypts, a key that re-loads — so a subtly wrong
+Each test is a round-trip against the real primitives - a signature that
+verifies, a JWE that decrypts, a key that re-loads - so a subtly wrong
 encoding (ES raw vs DER, ConcatKDF OtherInfo, base64url padding) fails here
 rather than silently on a live target. The contract: crypto.run is pure
 compute, raises ToolRefused on bad input, and never touches the network.
@@ -47,7 +47,7 @@ def test_es256_signature_verifies_against_the_public_key():
     h_raw, p_raw, s_raw = _split(out["jwt"])
     assert json.loads(h_raw)["alg"] == "ES256"
     assert json.loads(p_raw)["sub"] == "wallet"
-    # ES signatures are raw R||S (64 bytes for P-256), not DER — verify by
+    # ES signatures are raw R||S (64 bytes for P-256), not DER - verify by
     # rebuilding the DER the library expects.
     assert len(s_raw) == 64
     r = int.from_bytes(s_raw[:32], "big")
@@ -241,7 +241,7 @@ def test_x509_selfsign_is_loadable_and_x5c_is_standard_base64_der():
             "san": ["client.example"],
         }
     )
-    # x5c is standard base64 (with padding) of the DER — NOT base64url.
+    # x5c is standard base64 (with padding) of the DER - NOT base64url.
     der = base64.b64decode(out["x5c"][0])
     cert = x509.load_der_x509_certificate(der)
     assert cert.subject.rfc4514_string().startswith("O=test") or "pid-client" in str(

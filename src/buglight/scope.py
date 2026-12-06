@@ -178,7 +178,7 @@ def decide(target: Target | str, rules: list[Rule]) -> Decision:
         if _matches(rule, target):
             return Decision(True, rule, f"matched {rule.kind}:{rule.value}")
 
-    return Decision(False, None, "no matching rule — out of scope by default")
+    return Decision(False, None, "no matching rule - out of scope by default")
 
 
 # --- scope.toml --------------------------------------------------------------
@@ -197,7 +197,7 @@ _RULE_KINDS = ("domain", "wildcard", "url", "ip", "regex")
 
 def load_rules(path) -> list[Rule]:
     """Read the rules from a scope.toml. A missing file means no scope at all,
-    which means nothing is allowed — the caller sees an empty rule list and
+    which means nothing is allowed - the caller sees an empty rule list and
     every decision is denied."""
     import tomllib
     from pathlib import Path

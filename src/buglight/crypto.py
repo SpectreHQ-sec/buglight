@@ -1,9 +1,9 @@
-"""Local crypto compute for the worker — mint and inspect the tokens a
+"""Local crypto compute for the worker - mint and inspect the tokens a
 protocol target demands, without a second door out of the workbench.
 
 The problem this module prevents: a worker facing an OAuth/OIDC/wallet
 target (client attestations, DPoP, proof-of-possession, JWE request
-objects) can *describe* the attack but cannot *execute* it — ES256/EdDSA
+objects) can *describe* the attack but cannot *execute* it - ES256/EdDSA
 signatures and ECDH-ES key agreement are real curve maths, not something a
 model produces by hand. Without this it is reduced to replaying documented
 samples and tampering bytes, and every crypto-gated direction dead-ends at
@@ -12,12 +12,12 @@ samples and tampering bytes, and every crypto-gated direction dead-ends at
 It is pure compute: every input is caller-supplied or generated here, and
 nothing leaves the process. The one egress door stays `http_request`; this
 module never touches the network, the store or the filesystem. That is why
-it is safe to hand the worker directly, with no sandbox — there is no side
+it is safe to hand the worker directly, with no sandbox - there is no side
 effect to contain. New operations are added as `op` branches, never as new
 tools: the schema cost is paid once, the roster stays O(1).
 
 Built on `cryptography` (already a dependency for the OAST envelopes), using
-the hazmat primitives only — no new runtime dependency, no JWT library.
+the hazmat primitives only - no new runtime dependency, no JWT library.
 """
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ def _b64u_decode(txt: str) -> bytes:
 
 
 def _b64_std(raw: bytes) -> str:
-    # x5c is base64 (RFC 4648 §4) with padding — NOT base64url (RFC 7515).
+    # x5c is base64 (RFC 4648 §4) with padding - NOT base64url (RFC 7515).
     return base64.b64encode(raw).decode("ascii")
 
 
@@ -555,7 +555,7 @@ def _x509_selfsign(args: dict) -> dict:
 
 
 def _x509_sign(args: dict) -> dict:
-    """Issue a cert for subject_public_key, signed by a CA key/cert — a chain
+    """Issue a cert for subject_public_key, signed by a CA key/cert - a chain
     the server's x5c validation can be tested against."""
     if "ca_key" not in args or "ca_cert" not in args:
         raise ToolRefused("x509_sign needs 'ca_key' and 'ca_cert'")

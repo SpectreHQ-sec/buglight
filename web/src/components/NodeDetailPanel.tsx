@@ -86,7 +86,7 @@ export default function NodeDetailPanel({
               {exported.flags.length > 0 && (
                 <> · ! redaction flags:{" "}
                   {exported.flags.map((f) => `${f.kind}@${f.line}`).join(", ")}
-                  {" — check before sending"}
+                  {" - check before sending"}
                 </>
               )}
             </div>
@@ -123,7 +123,7 @@ export default function NodeDetailPanel({
               {payload.verification_level != null && (
                 <span className="dim"> · level {String(payload.verification_level)}/4</span>
               )}
-              <span className="dim"> · machine axis — set only by checked proof</span>
+              <span className="dim"> · machine axis - set only by checked proof</span>
               {payload.verification_note && (
                 <div className="dim" style={{ marginTop: 4 }}>
                   {payload.verification_note}
@@ -225,7 +225,7 @@ export default function NodeDetailPanel({
             </button>
           </div>
           {detail.retests.length === 0 && (
-            <p className="dim">none yet — a retest freezes a snapshot before it runs</p>
+            <p className="dim">none yet - a retest freezes a snapshot before it runs</p>
           )}
           {detail.retests.map((r) => (
             <div key={r.id} className="card">
@@ -309,14 +309,14 @@ function VerdictForm({
       <textarea
         className="scope-editor"
         rows={2}
-        placeholder="summary — what the retest did and saw"
+        placeholder="summary - what the retest did and saw"
         value={summary}
         onChange={(e) => setSummary(e.target.value)}
       />
       <textarea
         className="scope-editor"
         rows={3}
-        placeholder="evidence — the checked proof (traffic refs, quotes)"
+        placeholder="evidence - the checked proof (traffic refs, quotes)"
         value={evidence}
         onChange={(e) => setEvidence(e.target.value)}
       />

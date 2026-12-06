@@ -1,4 +1,4 @@
-"""The MCP write side runs through the same dispatch as the engine — one
+"""The MCP write side runs through the same dispatch as the engine - one
 discipline behind both faces. These tests drive the real server object."""
 
 import asyncio
@@ -97,7 +97,7 @@ def test_kill_is_not_a_tool_here(server):
 
 # ---------------------------------------------------------------- send
 # The egress probe on the MCP face: the external harness sends through the
-# same governor as the engine — scope before the wire, exchange in traffic.
+# same governor as the engine - scope before the wire, exchange in traffic.
 
 
 def mk_send_env(server, tmp_path, monkeypatch, handler, identities=None):
@@ -208,7 +208,7 @@ def test_send_names_an_unknown_identity_as_a_refusal(server, tmp_path, monkeypat
 def test_mailbox_tools_live_on_the_server(server, tmp_path, monkeypatch):
     from buglight import mail as mail_mod
 
-    # the project's own config, found next to its store — no global layer
+    # the project's own config, found next to its store - no global layer
     cfgp = tmp_path / "ws" / "demo" / ".buglight" / "config.toml"
     cfgp.write_text(
         "[identity.acme-a]\n"

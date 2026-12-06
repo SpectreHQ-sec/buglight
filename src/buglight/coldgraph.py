@@ -2,14 +2,14 @@
 
 The exploration graph ages: fresh work is hot (the planner must see it whole),
 old settled work is cold (it matters as a conclusion, not as rows). This
-module decides which is which and how cold nodes fold into digest blocks —
+module decides which is which and how cold nodes fold into digest blocks -
 and nothing else. It is deliberately free of any DB or LLM dependency so the
 hot/cold judgment, the connectivity grouping and the singleton rescue can be
 unit-tested in isolation; callers translate store rows into the light
 CGNode/CGEdge views and feed the per-node bookkeeping (cold_since stamps,
 content versions) alongside.
 
-One deliberate rule: deleted intents are not foldable — a deleted line of
+One deliberate rule: deleted intents are not foldable - a deleted line of
 inquiry must not survive inside a digest.
 
 Edge direction convention (matches graph.Store): every edge src→dst means
@@ -72,7 +72,7 @@ class Block:
 
 
 def is_live_intent(n: CGNode) -> bool:
-    """A not-yet-settled intent — the frontier that keeps its ancestors hot.
+    """A not-yet-settled intent - the frontier that keeps its ancestors hot.
     paused counts as live (it may still resume); settled = done/blocked/
     exhausted/stopped/deleted."""
     return n.kind == "intent" and n.state in ("open", "running", "paused")
@@ -80,7 +80,7 @@ def is_live_intent(n: CGNode) -> bool:
 
 def foldable_kind(n: CGNode) -> bool:
     """Only facts and settled intents fold; finding/goal/hint/digest never
-    do. A deleted intent does not fold either — a deleted line of inquiry
+    do. A deleted intent does not fold either - a deleted line of inquiry
     must not be resurrected inside a digest body."""
     if n.kind == "fact":
         return True
@@ -121,7 +121,7 @@ class ColdGraph:
         return hot
 
     def structural_cold(self, hot: set[int]) -> set[int]:
-        """Foldable nodes that are not hot — settled + blood-inactive,
+        """Foldable nodes that are not hot - settled + blood-inactive,
         before the ≥R debounce is applied."""
         return {
             n.id for n in self.nodes.values() if foldable_kind(n) and n.id not in hot
@@ -150,7 +150,7 @@ class ColdGraph:
 
         rule ①  connect cold nodes joined by a real exploration edge;
         rule ②  connect the LEFTOVER singletons that share a common direct
-                parent (§3.1 — rescues the "hot hub + flat dead leaves"
+                parent (§3.1 - rescues the "hot hub + flat dead leaves"
                 fan-out), without disturbing any already-formed ≥2 block.
 
         Only components of size ≥K survive (§3① skips degenerate singletons).
@@ -205,7 +205,7 @@ def compute_stamp_ops(
 ) -> list[StampOp]:
     """The cold_since_round bookkeeping for this round (§2.3): stamp a node
     the round it FIRST goes cold (empty→round_no) and clear the stamp when it
-    is no longer cold. Never re-stamp an already-stamped cold node — that is
+    is no longer cold. Never re-stamp an already-stamped cold node - that is
     what preserves "how long it has been cold" (measure the round it turned
     cold, not the round it last turned hot)."""
     ops: list[StampOp] = []
@@ -237,7 +237,7 @@ def block_signature(
     anchor's summary/state change also invalidates a cached body), plus the
     body contract salt. A re-compaction whose block matches an existing
     active digest's signature reuses the stored body and skips the LLM
-    entirely — so a change in how a body must be written is a change in the
+    entirely - so a change in how a body must be written is a change in the
     key, and bodies written under an older contract re-fold instead of
     being reused."""
     h = hashlib.sha256()

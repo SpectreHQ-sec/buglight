@@ -2,7 +2,7 @@
 
 This project exists to build a security tool together. The rules are simple:
 be respectful, keep it professional, and focus on the work. Everyone is welcome
-and is judged on their contributions and conduct — nothing else.
+and is judged on their contributions and conduct - nothing else.
 
 ## Expected
 
@@ -15,7 +15,7 @@ and is judged on their contributions and conduct — nothing else.
 - Harassment, threats, or personal attacks.
 - Insults or demeaning remarks aimed at another person.
 - Publishing someone's private information without their permission.
-- Sustained disruption, derailing, or spam — including off-topic ideological
+- Sustained disruption, derailing, or spam - including off-topic ideological
   argument unrelated to the project.
 
 ## Enforcement

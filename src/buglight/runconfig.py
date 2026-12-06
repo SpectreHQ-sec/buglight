@@ -4,7 +4,7 @@ The engine panel used to forget everything on reload and fall back to
 hard-coded defaults, so a program tuned to ``stealth`` and ``cheap`` silently
 started its next tour on ``balanced`` and ``default``. The dial now lives in
 ``<project>/.buglight/run.toml``: the UI writes it on every change and on
-start, ``buglight run`` reads it for any flag not given. No secrets here —
+start, ``buglight run`` reads it for any flag not given. No secrets here -
 the model is a nick into the project's ``config.toml``, never a key.
 
 A missing file is the defaults. A malformed one is an error naming the file:
@@ -129,7 +129,7 @@ def save(path: Path, s: RunSettings) -> None:
     one, never half a file."""
     p = Path(path)
     validate(s, str(p))
-    body = "# run settings — written by the engine panel; flags override\n" + "".join(
+    body = "# run settings - written by the engine panel; flags override\n" + "".join(
         f"{k} = {_toml(v)}\n" for k, v in asdict(s).items()
     )
     tmp = p.with_suffix(".toml.tmp")

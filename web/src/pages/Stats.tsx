@@ -55,7 +55,7 @@ const ANATOMY_LABELS: Record<string, string> = {
 /**
  * The spend board: what the tokens cost, where the prompt weight lives, and
  * what came back per token. This is the instrument panel for the token
- * reduction work — every chart answers one optimization question.
+ * reduction work - every chart answers one optimization question.
  */
 export default function Stats() {
   const { project } = useParams();
@@ -141,7 +141,7 @@ export default function Stats() {
         <h2>where the prompt weight lives</h2>
         {anatomyEntries.length === 0 ? (
           <div className="empty">
-            no traces kept — start a tour with llm trace to see the anatomy
+            no traces kept - start a tour with llm trace to see the anatomy
           </div>
         ) : (
           <>
@@ -159,7 +159,7 @@ export default function Stats() {
             ))}
             <p className="hint">
               chars measured from the traces; tool schemas are counted from
-              the tool list each role is sent — they ride in every call.
+              the tool list each role is sent - they ride in every call.
               token estimate calibrated at {stats.chars_per_token} chars/tok
               on this project's own calls.
             </p>
@@ -208,7 +208,7 @@ export default function Stats() {
               />
             ))}
             <p className="hint">
-              red = the prompt more than doubled inside the intent — history
+              red = the prompt more than doubled inside the intent - history
               growing faster than work.
             </p>
           </>
@@ -228,7 +228,7 @@ export default function Stats() {
           </div>
           <div className="kpi">
             <span className="kpi-num">
-              {y.tokens_per_record === null ? "—" : fmt(y.tokens_per_record)}
+              {y.tokens_per_record === null ? "-" : fmt(y.tokens_per_record)}
             </span>
             <span className="kpi-cap">tokens per record</span>
           </div>

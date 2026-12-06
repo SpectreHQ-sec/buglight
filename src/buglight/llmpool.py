@@ -1,24 +1,24 @@
 """Failover across LLM profiles: the tour keeps going when one endpoint doesn't.
 
-A pool is an ordered list of profiles — the failover chain. Each call walks
+A pool is an ordered list of profiles - the failover chain. Each call walks
 the members that are healthy; a member that fails gives the turn to the next
 one instead of burying the intent in 'blocked'. What trips a member:
 
-- a transport/parse failure the client's own retries could not save — a
+- a transport/parse failure the client's own retries could not save - a
   cool-off that escalates (1 min, 5 min, 30 min), so a flapping endpoint
   costs less than a dead one;
-- a quota-exhausted refusal — not transient, the member is demoted for the
+- a quota-exhausted refusal - not transient, the member is demoted for the
   rest of the process (fund it or fix it; retrying buys refusals);
-- a context-length refusal — the member's window is too small for this
+- a context-length refusal - the member's window is too small for this
   conversation; it is skipped for the call only, no trip (a bigger member
   in the chain may still fit).
 
-Safety: our chat() is atomic — an error raises before any part of the reply
+Safety: our chat() is atomic - an error raises before any part of the reply
 is consumed, so a failed turn can always be replayed on the next member.
 (Where a stream can fail mid-flight, the rule is 'abandon only before the
 first emitted token'; here that boundary is the whole call.)
 
-The breaker is per pool, shared by every thread that calls it — a dead
+The breaker is per pool, shared by every thread that calls it - a dead
 endpoint is dead for the whole tour, not per worker.
 """
 
@@ -38,7 +38,7 @@ def _default_client(p: LLMProfile):
     return llm_mod.LLMClient(p)
 
 
-# Escalating cool-off after consecutive failures — a slow backoff against a
+# Escalating cool-off after consecutive failures - a slow backoff against a
 # flapping endpoint, a long one against a half-dead one.
 COOL_OFF_S = (60.0, 300.0, 1800.0)
 
@@ -71,7 +71,7 @@ class _Member:
 
 class FailoverPool:
     """The failover chain behind one `chat()` interface. The engine never
-    learns which member served a turn — the reply itself says (Reply.via),
+    learns which member served a turn - the reply itself says (Reply.via),
     and the metering records it."""
 
     def __init__(
@@ -113,7 +113,7 @@ class FailoverPool:
             return reply
         if attempted == 0 and last_err is None:
             raise LLMError(
-                "pool: every member is cooling off or demoted — "
+                "pool: every member is cooling off or demoted - "
                 + ", ".join(
                     f"{m.profile.nick} ({m.fails} fails)" for m in self._members
                 )
@@ -147,7 +147,7 @@ def build_llm(
 ):
     """Build the model side from a spec: one nick, or a comma chain
     ('main,backup') where each entry is a failover member in order. A
-    missing profile is a ValueError naming the nick — config errors must
+    missing profile is a ValueError naming the nick - config errors must
     say which knob to turn."""
     nicks = [n.strip() for n in spec.split(",") if n.strip()]
     chain = []

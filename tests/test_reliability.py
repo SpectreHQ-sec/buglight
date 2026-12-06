@@ -1,7 +1,7 @@
 """The reliability layer: a transient model failure must not bury work, a
 stop must land what the worker holds, a zombie write must be fenced, and
 every model call must leave a metering row. If one of these flips, the tour
-loses work silently — the exact failure this layer exists to prevent."""
+loses work silently - the exact failure this layer exists to prevent."""
 
 import threading
 import time
@@ -226,7 +226,7 @@ def test_model_error_forever_settles_blocked(project):
 
 def test_stop_lands_what_the_worker_holds(project):
     """A stop mid-intent gets one settle-drain turn: the in-hand work is
-    written back and the claim settles — never silently dropped."""
+    written back and the claim settles - never silently dropped."""
     done = threading.Event()
 
     def after():
@@ -324,7 +324,7 @@ def test_zombie_writes_are_fenced(tmp_path):
     with pytest.raises(ToolRefused, match="claim lost"):
         call(zombie, "fact_record", {"summary": "zombie write"})
     with pytest.raises(StoreError, match="delta"):
-        s.record_fact(nid, "legitimate write")  # duplicate — but no zombie echo
+        s.record_fact(nid, "legitimate write")  # duplicate - but no zombie echo
     s.close()
 
 

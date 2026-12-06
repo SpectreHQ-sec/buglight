@@ -1,4 +1,4 @@
-"""CLI: exit codes are a contract — scope check is 0 in, 1 out, 2 broken."""
+"""CLI: exit codes are a contract - scope check is 0 in, 1 out, 2 broken."""
 
 from buglight.cli import main
 
@@ -67,7 +67,7 @@ def test_scope_check_needs_a_source(capsys):
 
 
 def test_serve_needs_the_extras(tmp_path, monkeypatch):
-    """Without fastapi/uvicorn, serve says how to fix it — honest, exit 2."""
+    """Without fastapi/uvicorn, serve says how to fix it - honest, exit 2."""
     import builtins
 
     real_import = builtins.__import__

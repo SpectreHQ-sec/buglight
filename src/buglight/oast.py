@@ -1,17 +1,17 @@
 """OAST: a second channel for bugs that no response body can show.
 
-Blind XSS, blind SSRF, XXE with an external DTD, exfiltration through DNS —
+Blind XSS, blind SSRF, XXE with an external DTD, exfiltration through DNS -
 the effect happens somewhere the HTTP response cannot report. An interactsh
 session gives the workbench a callback address: plant it, and when anything
 touches it the interaction arrives here and becomes evidence like a traffic
 row.
 
 Wire protocol: the interactsh protocol as implemented by
-projectdiscovery/interactsh — ``POST /register`` with a public key,
+projectdiscovery/interactsh - ``POST /register`` with a public key,
 ``GET /poll?id=&secret=``, ``POST /deregister``. Events arrive RSA-OAEP-SHA256
 wrapped around an AES-256 key, bodies AES-CTR with the IV prefixed to the
 ciphertext. The callback label is exactly correlation-id (20 xid-alphabet
-chars) + nonce (13 zbase32-alphabet chars) — the server matches by sliding
+chars) + nonce (13 zbase32-alphabet chars) - the server matches by sliding
 that fixed 33-char window over host labels.
 
 Polling is destructive server-side (a poll returns and forgets), so the store
@@ -54,7 +54,7 @@ class OASTServer:
 
 @dataclass
 class OOBEvent:
-    """One interaction — what touched the callback, from where, how."""
+    """One interaction - what touched the callback, from where, how."""
 
     protocol: str
     unique_id: str
@@ -88,7 +88,7 @@ def _b64_pem_pubkey(pub: rsa.RSAPublicKey) -> str:
 
 
 def _decrypt_event(priv: rsa.RSAPrivateKey, aes_key_b64: str, data_b64: str) -> dict:
-    """AES-256-CTR body under an RSA-OAEP-SHA256 wrapped key, IV prefixed —
+    """AES-256-CTR body under an RSA-OAEP-SHA256 wrapped key, IV prefixed -
     the interactsh event envelope, reversed."""
     wrapped = base64.b64decode(aes_key_b64)
     try:
@@ -141,7 +141,7 @@ class OASTSession:
 
     def alloc(self) -> str:
         """A fresh callback per call: the nonce separates findings and
-        intents — who got hit where is the question the event must answer."""
+        intents - who got hit where is the question the event must answer."""
         nonce = "".join(secrets.choice(ZBASE32_ALPHABET) for _ in range(NONCE_LEN))
         host = httpx.URL(self.base_url).host or ""
         return f"https://{self.correlation_id}{nonce}.{host}"
@@ -191,7 +191,7 @@ class OASTSession:
     def reregister(self) -> None:
         """Re-announce this session. A server that still knows us refuses,
         and that is fine; one that forgot us (restart, eviction) takes us
-        back — quietly, either way."""
+        back - quietly, either way."""
         payload = {
             "public-key": _b64_pem_pubkey(self._priv.public_key()),
             "secret-key": self.secret_key,
@@ -258,7 +258,7 @@ def register(
 # --------------------------------------------------------------- persistence
 # A session outlives a process: the callback stays alive while the engagement
 # does. What is stored is workbench-generated polling material (like a claim
-# lease token) — no user credential is involved.
+# lease token) - no user credential is involved.
 
 
 def save_session(store, session: OASTSession) -> int:
@@ -315,7 +315,7 @@ def load_session(
 
 class OASTPool:
     """Sessions per (project store, server name). Polling is destructive, so
-    two projects must never share a session — events would land in whichever
+    two projects must never share a session - events would land in whichever
     asked first."""
 
     def __init__(
@@ -361,7 +361,7 @@ _POOLS_LOCK = threading.Lock()
 
 
 def pool_for(cfg) -> OASTPool:
-    """The pool for one project's ``[oast.<nick>]`` servers — public
+    """The pool for one project's ``[oast.<nick>]`` servers - public
     ``oast.pro`` when the config says nothing, which is the point: zero
     setup, any interactsh server allowed. Pools are shared between projects
     naming the same servers (sessions inside are keyed by store, so events

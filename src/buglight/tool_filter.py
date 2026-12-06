@@ -6,7 +6,7 @@ page chrome a security review never needs. When a [tool_filter] section
 names a local model, every fresh http_request body passes through it
 before the analyst sees it.
 
-The contract is cut-only, never rewrite — and it is enforced mechanically,
+The contract is cut-only, never rewrite - and it is enforced mechanically,
 not promised: the fragments the filter returns are verified verbatim
 against the source and in source order, and one that does not match
 discards the whole filter result. The filter may only ever fail towards
@@ -15,7 +15,7 @@ fragment -> the source travels unchanged). A local model is trusted in one
 direction only: less, never different.
 
 What is cut stays reachable: every filtered result carries the address of
-the full record (traffic #N — traffic_get(id, offset)). traffic_get is
+the full record (traffic #N - traffic_get(id, offset)). traffic_get is
 never filtered."""
 
 from __future__ import annotations
@@ -34,17 +34,17 @@ input, data records, unusual values. Cut only what cannot matter: page \
 chrome, navigation, footers, styling, script bundles, comments, legal \
 boilerplate, repeated blocks.
 
-Answer with JSON only: {"keep": ["fragment", ...]} — every fragment copied \
+Answer with JSON only: {"keep": ["fragment", ...]} - every fragment copied \
 VERBATIM from the source and IN SOURCE ORDER. Fragments are checked against \
 the source: one character off and the whole answer is discarded and the \
 source travels unchanged. Never rewrite, never summarize, never invent. \
-Nothing worth keeping? Return {"keep": []} — the whole body is then cut \
+Nothing worth keeping? Return {"keep": []} - the whole body is then cut \
 to a marker with the address of the full record."""
 
 # Kept fragments are generated at local-model decode speed (~40 tok/s on a
 # 14B at Q6) and the whole body is now prompt: a 36KB body is minutes of
 # work, not seconds. 90s failed open on exactly the signal-rich bodies
-# worth cutting. Fail open stays — the source travels, nothing is lost.
+# worth cutting. Fail open stays - the source travels, nothing is lost.
 FILTER_TIMEOUT = 300.0
 
 
@@ -57,7 +57,7 @@ class ToolFilter:
         self.llm.close()
 
     def apply(self, text: str, *, where: str) -> str:
-        """The cut body — or the text unchanged. ``where`` is the address of
+        """The cut body - or the text unchanged. ``where`` is the address of
         the full record and lands in every cut marker."""
         if len(text) < self.min_chars:
             return text
@@ -93,11 +93,11 @@ def _fragments(answer: str) -> list[str]:
 def _assemble(text: str, frags: list[str], where: str) -> str | None:
     """Fragments verified verbatim and in order -> the cut text, with the
     address at every gap. None = anything unverifiable: the caller returns
-    the source. An empty keep is the honest maximal cut — the model judged
-    the body all noise — and lands as one full-width marker with the
+    the source. An empty keep is the honest maximal cut - the model judged
+    the body all noise - and lands as one full-width marker with the
     address: what is cut stays reachable."""
     if not frags:
-        return f"\n…[cut {len(text)} chars — {where}]…\n"
+        return f"\n…[cut {len(text)} chars - {where}]…\n"
     spans: list[tuple[int, int]] = []
     pos = 0
     for frag in frags:
@@ -115,11 +115,11 @@ def _assemble(text: str, frags: list[str], where: str) -> str | None:
     cursor = 0
     for a, b in spans:
         if a > cursor:
-            parts.append(f"\n…[cut {a - cursor} chars — {where}]…\n")
+            parts.append(f"\n…[cut {a - cursor} chars - {where}]…\n")
         parts.append(text[a:b])
         cursor = b
     if cursor < len(text):
-        parts.append(f"\n…[cut {len(text) - cursor} chars — {where}]…\n")
+        parts.append(f"\n…[cut {len(text) - cursor} chars - {where}]…\n")
     return "".join(parts)
 
 

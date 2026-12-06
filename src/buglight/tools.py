@@ -7,7 +7,7 @@ in any prompt:
 - ``finding_report`` needs evidence; the score comes from the CVSS vector;
 - ``coverage_record`` needs evidence for a negative, a reason for a ruling;
 - ``goal_prove`` needs backing (findings or coverage rows), never vibes;
-- ``intent_add`` is the planner's alone — a worker that wants a new direction
+- ``intent_add`` is the planner's alone - a worker that wants a new direction
   records a fact and lets the planner turn it into work;
 - ``kill`` and scope editing are human faces (CLI/UI). They are not tools.
 
@@ -94,7 +94,7 @@ class WriteContext:
     actor: str = "agent"
     role: str = "worker"
     intent_id: int | None = None  # the intent this actor is working on
-    token: str | None = None  # its claim lease — the settle fence
+    token: str | None = None  # its claim lease - the settle fence
     run_id: int | None = None
     log: bool = True
     oast: OASTPool | None = None  # None → the project config's pool
@@ -164,7 +164,7 @@ def intent_add(ctx: WriteContext, args: dict) -> dict:
 
 def finding_triage(ctx: WriteContext, args: dict) -> dict:
     """The human's axis on a finding: confirmed / dismissed / accepted_risk /
-    fixed. Never an agent's — refused by role before any store is touched."""
+    fixed. Never an agent's - refused by role before any store is touched."""
     if ctx.role != "operator":
         raise ToolRefused("triage is the human's alone")
     _need(args, "finding_id", "triage")
@@ -206,7 +206,7 @@ def retest_start(ctx: WriteContext, args: dict) -> dict:
 
 def retest_verdict(ctx: WriteContext, args: dict) -> dict:
     """Conclude a retest with checked proof. verdict: reproduced / fixed /
-    inconclusive — summary and evidence are mandatory, an inconclusive must
+    inconclusive - summary and evidence are mandatory, an inconclusive must
     say what it checked and what blocked it. A second, different verdict on
     the same retest is refused."""
     _need(args, "retest_id", "verdict", "summary", "evidence")
@@ -230,9 +230,9 @@ def retest_verdict(ctx: WriteContext, args: dict) -> dict:
 
 def intent_settle(ctx: WriteContext, args: dict) -> dict:
     """Finish the claimed intent: done, blocked (with the reason), exhausted,
-    or stopped. The lease token is the fence — a worker whose claim was
+    or stopped. The lease token is the fence - a worker whose claim was
     reclaimed cannot settle what is no longer its own. And done means done:
-    a claim with nothing behind it is refused (like goal_prove) — an honest
+    a claim with nothing behind it is refused (like goal_prove) - an honest
     empty run settles exhausted or blocked and says why."""
     _need(args, "state")
     if args["state"] not in ("done", "blocked", "exhausted", "stopped"):
@@ -254,13 +254,13 @@ def intent_settle(ctx: WriteContext, args: dict) -> dict:
                 "blocked with the reason."
             )
     if args["state"] in ("blocked", "exhausted") and not args.get("reason"):
-        raise ToolRefused(f"{args['state']} needs a reason — the graph must say why")
+        raise ToolRefused(f"{args['state']} needs a reason - the graph must say why")
     ok = ctx.store.settle_intent(
         ctx.intent_id, ctx.token, args["state"], args.get("reason", "")
     )
     if not ok:
         raise ToolRefused(
-            "the lease was lost — this intent belongs to someone else now"
+            "the lease was lost - this intent belongs to someone else now"
         )
     ctx.note(
         "writeback",
@@ -280,7 +280,7 @@ def _fence(ctx: WriteContext) -> None:
         return
     if not ctx.store.claim_alive(ctx.intent_id, ctx.token):
         raise ToolRefused(
-            "claim lost: this intent was reclaimed — write it under the "
+            "claim lost: this intent was reclaimed - write it under the "
             "claim you hold now, or record nothing"
         )
 
@@ -380,7 +380,7 @@ def asset_record(ctx: WriteContext, args: dict) -> dict:
 
 
 def fact_record(ctx: WriteContext, args: dict) -> dict:
-    """One consolidated observation. Delta only — the store refuses a repeat."""
+    """One consolidated observation. Delta only - the store refuses a repeat."""
     _fence(ctx)
     _need(args, "summary")
     intent_id = args.get("intent_id")
@@ -428,7 +428,7 @@ def finding_report(ctx: WriteContext, args: dict) -> dict:
 
 
 def finding_update(ctx: WriteContext, args: dict) -> dict:
-    """Extend an existing finding — more evidence, more detail. A duplicate
+    """Extend an existing finding - more evidence, more detail. A duplicate
     report is refused precisely so this is how repeats land."""
     _fence(ctx)
     _need(args, "finding_id")
@@ -516,7 +516,7 @@ def hint_close(ctx: WriteContext, args: dict) -> dict:
 
 def ask_operator(ctx: WriteContext, args: dict) -> dict:
     """A blocker or question only the human can resolve. Recorded in the
-    activity log for the operator to read between runs — it does not pause
+    activity log for the operator to read between runs - it does not pause
     the run and no answer arrives in-run (the operator acts, then re-runs)."""
     _need(args, "question")
     ctx.note("ask", args["question"], detail=args.get("context", ""))
@@ -542,7 +542,7 @@ def _oast_pool(ctx: WriteContext):
 
 
 def oob_alloc(ctx: WriteContext, args: dict) -> dict:
-    """A callback address for effects no response body can show — blind
+    """A callback address for effects no response body can show - blind
     XSS, blind SSRF, XXE, DNS exfiltration. Fresh per call: the nonce
     separates which plant got hit."""
     pool = _oast_pool(ctx)
@@ -561,12 +561,12 @@ def oob_alloc(ctx: WriteContext, args: dict) -> dict:
         "url": url,
         "host": url.split("://", 1)[-1],
         "server": args.get("server", "default"),
-        "poll": "oob_events",  # the door opens with this call — say so
+        "poll": "oob_events",  # the door opens with this call - say so
     }
 
 
 def oob_events(ctx: WriteContext, args: dict) -> dict:
-    """Take the interactions the callbacks caught and store them — poll is
+    """Take the interactions the callbacks caught and store them - poll is
     destructive server-side, so this store is the record. Poll after
     planting and before settling an intent that expects a callback.
 
@@ -624,7 +624,7 @@ def oob_events(ctx: WriteContext, args: dict) -> dict:
 
 
 def _config(ctx: WriteContext):
-    """The project's own config, found next to its store — a tool knows
+    """The project's own config, found next to its store - a tool knows
     only the store, and that is enough to know whose accounts it may use."""
     from . import config as config_mod
 
@@ -645,7 +645,7 @@ def _identity(cfg, name: str):
 
 
 def mailbox_check(ctx: WriteContext, args: dict) -> dict:
-    """Pull the mail waiting for a named identity and store it —
+    """Pull the mail waiting for a named identity and store it -
     confirmations, password resets, whatever the flow needs. The agent names
     the identity; the mailbox credential stays in the config.
 
@@ -724,12 +724,12 @@ def mailbox_check(ctx: WriteContext, args: dict) -> dict:
     return {
         "count": len(fresh),
         "messages": listed,
-        "read_bodies": "mailbox_read",  # the door opens with this call — say so
+        "read_bodies": "mailbox_read",  # the door opens with this call - say so
     }
 
 
 def mailbox_read(ctx: WriteContext, args: dict) -> dict:
-    """One stored message in full — the body plus the links and one-time
+    """One stored message in full - the body plus the links and one-time
     codes in it. The confirmation link or code is what a flow acts on;
     quote the body like any evidence."""
     _need(args, "message_id")
@@ -783,7 +783,7 @@ def call(ctx: WriteContext, name: str, args: dict) -> dict:
 
 
 # --------------------------------------------------------------------------
-# JSON schemas — the same shapes on the wire (MCP) and in the engine.
+# JSON schemas - the same shapes on the wire (MCP) and in the engine.
 # --------------------------------------------------------------------------
 
 
@@ -798,7 +798,7 @@ _STRS = {"type": "array", "items": {"type": "string"}}
 _BOOL = {"type": "boolean"}
 
 # One evidence shape, shared by finding_report and finding_update: the kind
-# domain must be taught where every role reads it at the call — a run whose
+# domain must be taught where every role reads it at the call - a run whose
 # evidence all says kind=text verifies nothing (nothing binds to a body).
 _EVIDENCE = {
     "type": "array",
@@ -977,7 +977,7 @@ SCHEMAS: dict[str, tuple[str, dict]] = {
     ),
     "ask_operator": (
         "Flag what only the human can resolve. Recorded for the operator; "
-        "no in-run reply — settle and move on.",
+        "no in-run reply - settle and move on.",
         _obj({"question": _STR, "context": _STR}, ["question"]),
     ),
     "activity_note": (
@@ -1010,7 +1010,7 @@ SCHEMAS: dict[str, tuple[str, dict]] = {
 
 
 def specs_for(role: str, hidden: set[str] = frozenset()) -> list[dict]:
-    """JSON tool list for one role — what that caller may do, nothing more.
+    """JSON tool list for one role - what that caller may do, nothing more.
     `hidden` keeps situational doors out of sight until their precondition
     is live: every name on the wire is a standing tax on every call, and a
     door that cannot open yet is noise."""
@@ -1039,7 +1039,7 @@ EXTRA_WORKER_TOOLS = [
                 "One HTTP request via workbench egress (scope-enforced, "
                 "paced, captured). Status, headers, body whole; past ~10k "
                 "chars a head plus where the rest lives. Redirects not "
-                "followed. One request per call — dns_resolve filters a host "
+                "followed. One request per call - dns_resolve filters a host "
                 "list first."
             ),
             "parameters": {
@@ -1069,7 +1069,7 @@ EXTRA_WORKER_TOOLS = [
             "description": (
                 "Resolve many hostnames in one call (scope-enforced): each "
                 "in-scope host to its addresses, or null when it does not "
-                "resolve. The cheap filter before an enumeration — one call "
+                "resolve. The cheap filter before an enumeration - one call "
                 "for a candidate list, then http_request only the live hosts. "
                 "A/AAAA only, no CNAME; not captured."
             ),
@@ -1097,7 +1097,7 @@ EXTRA_WORKER_TOOLS = [
                 "Local crypto compute, no network: mint and inspect JWS/JWE, "
                 "build and read X.509 certs (x5c), generate keys, convert "
                 "JWK/PEM, encode, hash. For the signed tokens a target "
-                "mandates — attestations, DPoP, proof-of-possession, JWE "
+                "mandates - attestations, DPoP, proof-of-possession, JWE "
                 "request objects. Keys made or supplied here; nothing sent. "
                 "op selects the operation."
             ),
@@ -1261,10 +1261,10 @@ EXTRA_WORKER_TOOLS = [
 
 
 def wire_chars(role: str) -> int:
-    """Characters of tool schema one call of this role carries on the wire —
+    """Characters of tool schema one call of this role carries on the wire -
     the static tax, billed inside prompt_tokens on every call (a provider's
     prefix cache discounts it; the meter counts it all the same). Measured
     from the roster the role is sent; old metering rows read with today's
-    numbers, which is close — rosters rarely change."""
+    numbers, which is close - rosters rarely change."""
     extra = EXTRA_WORKER_TOOLS if role == "worker" else []
     return len(json.dumps(specs_for(role) + extra))

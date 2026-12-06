@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { api, type ReportRow } from "../api";
 
 /** The reports shelf: every submission exported from the store, newest
- *  first. Bodies are generated views — exporting versions a snapshot and
+ *  first. Bodies are generated views - exporting versions a snapshot and
  *  writes reports/<slug>-v<N>.md. Redaction flags are shown, never their
  *  values. */
 export default function Reports() {
@@ -50,14 +50,14 @@ export default function Reports() {
           {last.flags.length > 0 && (
             <>
               {" "}· ! redaction flags:{" "}
-              {last.flags.map((f) => `${f.kind}@${f.line}`).join(", ")} — check before sending
+              {last.flags.map((f) => `${f.kind}@${f.line}`).join(", ")} - check before sending
             </>
           )}
         </p>
       )}
 
       {rows.length === 0 ? (
-        <p className="dim">nothing exported yet — findings export from their drawer</p>
+        <p className="dim">nothing exported yet - findings export from their drawer</p>
       ) : (
         <div className="table-wrap">
           <table>

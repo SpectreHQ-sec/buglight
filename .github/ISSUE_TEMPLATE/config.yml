@@ -2,7 +2,7 @@ blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
     url: mailto:security@buglight.eu
-    about: Never open a public issue for a vulnerability — report it privately (see SECURITY.md).
+    about: Never open a public issue for a vulnerability - report it privately (see SECURITY.md).
   - name: Questions & ideas
     url: https://github.com/SpectreHQ-sec/buglight/discussions
-    about: Ask questions or float ideas in Discussions — issues are for confirmed bugs and accepted work.
+    about: Ask questions or float ideas in Discussions - issues are for confirmed bugs and accepted work.

@@ -1,4 +1,4 @@
-// Types mirror buglight/queries.py exactly — one contract, three faces.
+// Types mirror buglight/queries.py exactly - one contract, three faces.
 // Anything returned here is what the MCP tools return.
 
 export interface Project {

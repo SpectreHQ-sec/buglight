@@ -3,9 +3,9 @@
 The pure graph algorithms live in coldgraph.py; this module wires them to the
 engine and store.
 
-The exploration graph is the record and never shrinks — but the planner's
+The exploration graph is the record and never shrinks - but the planner's
 situation must not drown in it. So: nodes that have been cold (settled,
-blood-inactive) for several planner rounds get folded into a digest node —
+blood-inactive) for several planner rounds get folded into a digest node -
 one consolidated conclusion for "what this area already established", with
 covers edges back to every member and member ids signed inline in the body.
 Nothing is destroyed or rewritten: a digest is one more node, and any member
@@ -23,12 +23,12 @@ Two modes:
 
 Concurrency: one compaction at a time, ≥COOLDOWN_S between runs, off the
 planner's hot path (a background thread), and a commit-time liveness recheck
-drops any member that revived while the body was being generated — a digest
+drops any member that revived while the body was being generated - a digest
 never covers a hot node.
 
 Budgets: maintenance (round bookkeeping) is free and always runs; folding is
 an LLM call and only runs while the tour budget holds. Its tokens are
-counted like any other spend — the budget is the budget.
+counted like any other spend - the budget is the budget.
 """
 
 from __future__ import annotations
@@ -119,7 +119,7 @@ class Compactor:
         maintain the cold stamps synchronously, then (if a threshold is hit,
         no compaction is running, and the budget allows) fold in the
         background. Maintenance never calls the LLM; the derived state is
-        eventually consistent — fold a later round if this one is skipped."""
+        eventually consistent - fold a later round if this one is skipped."""
         uncompressed, active = self._maintain()
         if not budget_left or self.llm is None:
             return
@@ -229,7 +229,7 @@ class Compactor:
         cvers: dict[int, int],
         generation: int,
     ) -> None:
-        """Compress one block and write its digest — with a commit-time
+        """Compress one block and write its digest - with a commit-time
         liveness recheck: between grouping and write the graph may have
         changed, so any member that has gone hot (revived) is dropped from
         the covers set. If the block dissolves below K it is skipped."""
@@ -241,7 +241,7 @@ class Compactor:
         fresh_hot = fresh.hot_set()
         members = [m for m in block.members if m not in fresh_hot]
         if len(members) < self.params.K:
-            return  # block revived out from under us — leave those nodes hot
+            return  # block revived out from under us - leave those nodes hot
         final = Block(members=tuple(members), anchors=block.anchors)
         payload = {
             "body": body,
@@ -277,7 +277,7 @@ class Compactor:
 
     def _compress(self, g: ColdGraph, block: Block, by_id: dict) -> str:
         """The §4 body LLM call on one block. Empty output counts as a
-        failed fold — nothing is written, the nodes stay cold-uncovered and
+        failed fold - nothing is written, the nodes stay cold-uncovered and
         a later round tries again."""
         t0 = time.monotonic()
         try:
@@ -336,7 +336,7 @@ def _node_summary(by_id: dict, nid: int) -> str:
 def _build_compression_input(g: ColdGraph, block: Block, by_id: dict) -> str:
     """Render the connected sub-graph for the compression prompt: member
     nodes (summary + id + kind + state + confidence + source), the internal
-    lineage edges among members, and — for a shared-parent group — the
+    lineage edges among members, and - for a shared-parent group - the
     anchor parents as context ("common parent #p"), NOT members."""
     member_set = set(block.members)
     lines = ["[Member nodes (to be compressed)]:"]

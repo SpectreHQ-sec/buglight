@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { api, type TrafficDetail, type TrafficRow } from "../api";
 
-/** The recorded exchanges — the raw material every claim rests on. */
+/** The recorded exchanges - the raw material every claim rests on. */
 export default function Traffic() {
   const { project } = useParams();
   const [rows, setRows] = useState<TrafficRow[]>([]);
@@ -119,12 +119,12 @@ function Row({
         </td>
         <td>
           <span className={`badge badge-${r.status && r.status < 300 ? "green" : r.status && r.status < 500 ? "amber" : "red"}`}>
-            {r.status ?? "—"}
+            {r.status ?? "-"}
           </span>
         </td>
         <td className="dim">{r.actor}</td>
-        <td className="dim">{r.resp_len ?? "—"}</td>
-        <td className="dim">{r.duration_ms != null ? `${r.duration_ms} ms` : "—"}</td>
+        <td className="dim">{r.resp_len ?? "-"}</td>
+        <td className="dim">{r.duration_ms != null ? `${r.duration_ms} ms` : "-"}</td>
         <td className="dim">{r.created_at}</td>
       </tr>
       {open && (

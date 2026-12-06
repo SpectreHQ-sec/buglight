@@ -1,9 +1,9 @@
 """Identity: the agent names the account, never holds the credential.
 
 Two contracts are pinned here. First, the one the feature exists for: two
-identities are distinguishable per request — cross-account tests (IDOR,
+identities are distinguishable per request - cross-account tests (IDOR,
 privilege) switch mid-conversation and every row of traffic carries who sent
-it. Second, the one the store lives by: a configured secret appears nowhere —
+it. Second, the one the store lives by: a configured secret appears nowhere -
 not in a traffic row, not in a blob, not in a tool result."""
 
 import base64
@@ -62,7 +62,7 @@ def mk_egress(store, handler, tmp_path, identities=None):
 
 
 def secret_somewhere(store, blob_dir, needle: str) -> bool:
-    """Every traffic row and every blob byte — does the secret leak anywhere?"""
+    """Every traffic row and every blob byte - does the secret leak anywhere?"""
     for row in store.db.execute("SELECT * FROM traffic"):
         if needle in json.dumps(dict(row)):
             return True
@@ -141,7 +141,7 @@ def test_two_identities_are_distinct_evidence(store, tmp_path):
     cap_b = e.send("GET", url, identity="acme-user-b")
     cap_a2 = e.send("GET", url, identity="acme-user-a")
 
-    # the cache never crosses identities — that would forge evidence —
+    # the cache never crosses identities - that would forge evidence -
     # but it still answers a true repeat
     assert len(calls) == 2
     assert cap_a2.traffic_id == cap_a.traffic_id and cap_a2.cached
@@ -210,7 +210,7 @@ def test_form_login_session_is_reused_and_the_credential_body_is_redacted(
     # one login, then the session is reused
     assert [c.url.path for c in calls] == ["/login", "/api/orders", "/api/other"]
 
-    # the login exchange is evidence ("a login happened") — its body is the
+    # the login exchange is evidence ("a login happened") - its body is the
     # redaction marker, and the credential appears in no row and no blob
     login_row = store.db.execute(
         "SELECT * FROM traffic WHERE actor LIKE 'login:%'"
@@ -300,7 +300,7 @@ def test_form_identity_without_url_says_why(store, tmp_path):
 
 
 def test_tool_result_never_holds_the_session_cookie(tmp_path):
-    """What the model sees: named account in, no credential out — a fresh
+    """What the model sees: named account in, no credential out - a fresh
     set-cookie is a session, and sessions are the workbench's business."""
     from buglight.engine import Engine, EngineConfig
     from buglight.project import init_project
@@ -332,7 +332,7 @@ def test_tool_result_never_holds_the_session_cookie(tmp_path):
     assert out["headers"]["set-cookie"].startswith("[fingerprint:")
     assert "leaky" not in json.dumps(out) and "tok-4411" not in json.dumps(out)
 
-    # without an identity the cookie passes as before — the boundary is the
+    # without an identity the cookie passes as before - the boundary is the
     # identity, not a blanket change
     tc2 = SimpleNamespace(
         name="http_request", arguments={"method": "GET", "url": "https://acme.test/y"}

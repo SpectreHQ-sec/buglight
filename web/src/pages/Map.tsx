@@ -13,7 +13,7 @@ const LEGEND: { kind: string; color: string; note?: string }[] = [
   {
     kind: "asset",
     color: "var(--faint)",
-    note: "anchored and loose alike — hide orphans drops the unconnected",
+    note: "anchored and loose alike - hide orphans drops the unconnected",
   },
   { kind: "digest", color: "var(--muted)" },
 ];
@@ -36,7 +36,7 @@ const SLIDERS: {
 ];
 
 /** The mind map: the goal as the sun, intents around it, what each intent
- *  yielded hanging off it. Physics is for reading structure — the bigger
+ *  yielded hanging off it. Physics is for reading structure - the bigger
  *  the gravity well, the more the run poured into it. */
 export default function MapPage() {
   const { project } = useParams();
@@ -67,7 +67,7 @@ export default function MapPage() {
     return () => clearInterval(t);
   }, [project, live]);
 
-  // hints are steering, not structure — they never enter the map.
+  // hints are steering, not structure - they never enter the map.
   // Everything else does, connected or not: the hide-orphans checkbox
   // (the human's call) drops whatever has no relation to anything.
   const mapable = useMemo(() => {

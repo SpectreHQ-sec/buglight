@@ -21,15 +21,15 @@ SCHEMA = Path(__file__).with_name("schema.sql")
 
 # The schema script runs on every connection open, and a project meets many
 # Stores in its life (project.store() builds one per call). The per-instance
-# conn lock cannot serialize two instances running the script at once — and
-# the script drops and recreates the finding view — so schema init is
+# conn lock cannot serialize two instances running the script at once - and
+# the script drops and recreates the finding view - so schema init is
 # serialized process-wide. Two processes sharing one store file are still
 # on their own, hence the view's IF NOT EXISTS in the script itself.
 _SCHEMA_INIT = threading.Lock()
 
 
 def _wal(conn: sqlite3.Connection) -> None:
-    """A journal-mode change ignores the busy handler — a concurrent opener
+    """A journal-mode change ignores the busy handler - a concurrent opener
     or reader makes it fail outright. Retry until the conversion lands; the
     mode is a property of the file, so this happens once per store."""
     for _ in range(500):
@@ -90,9 +90,9 @@ class Store:
     def _migrate(self, conn: sqlite3.Connection) -> None:
         """Bring an older store up to the current shape, before the schema
         script adds what is missing. An engagement summary has no node, so
-        report.node_id became nullable — SQLite cannot loosen a column, the
+        report.node_id became nullable - SQLite cannot loosen a column, the
         table is rebuilt and the rows carried over. Hints gained 'abandoned'
-        and the cold digest added a node kind plus two columns — a state CHECK
+        and the cold digest added a node kind plus two columns - a state CHECK
         is a table constraint and a kind CHECK a column one, so node is
         rebuilt the same way; edge gained the 'covers' relation and is
         rebuilt too. Old rows pass every new CHECK: they are supersets."""
@@ -167,7 +167,7 @@ class Store:
                 "PRAGMA foreign_keys=ON;"
             )
             conn.commit()
-        # llm_call gained cached_tokens — a fresh column, so a plain ADD
+        # llm_call gained cached_tokens - a fresh column, so a plain ADD
         # COLUMN carries the old rows (all zeros: nothing was measured).
         llm_cols = {
             c["name"] for c in conn.execute("PRAGMA table_info(llm_call)").fetchall()
@@ -335,7 +335,7 @@ class Store:
 
     def claim_alive(self, node_id: int, token: str) -> bool:
         """The fence for every write-back, not just settle: a write carrying
-        a stale token is a zombie write — the claim was taken over and the
+        a stale token is a zombie write - the claim was taken over and the
         new holder owns this intent's story now."""
         row = self.db.execute(
             "SELECT 1 FROM node WHERE id=? AND unclaim_token=? AND state='running'",
@@ -355,7 +355,7 @@ class Store:
         asset_ids: list[int] | None = None,
         parent_ids: list[int] | None = None,
     ) -> int:
-        """One consolidated observation. Delta only — checked against siblings."""
+        """One consolidated observation. Delta only - checked against siblings."""
         if intent_id is not None:
             self._refuse_duplicate_fact(intent_id, summary)
         fid = self.add_node(
@@ -408,13 +408,13 @@ class Store:
 
         The score is computed from the vector, never taken from the caller: a
         vector and a score that disagree is worse than no score. Duplicate
-        detection has two stages — the structured fingerprint (class +
+        detection has two stages - the structured fingerprint (class +
         endpoint + parameter + anchored assets, so a paraphrased title does
-        not slip past) and the exact-title rule — and ``force_register`` is
+        not slip past) and the exact-title rule - and ``force_register`` is
         the documented escape hatch for a genuinely distinct defect that
         collides with an existing one. Evidence refs must point at rows that
         exist: proof citing a phantom exchange is not proof. And the quotes
-        themselves are checked against the cited bodies at write time — a
+        themselves are checked against the cited bodies at write time - a
         quote that is not in the wire it cites leaves the finding unverified,
         with the note saying so."""
         from . import cvss as cvss_mod
@@ -496,7 +496,7 @@ class Store:
         proof_basis: str = "",
     ) -> dict:
         """Extend an existing finding: more evidence, more detail. This is how
-        a rediscovery lands — never a second row for the same defect."""
+        a rediscovery lands - never a second row for the same defect."""
         row = self.db.execute(
             "SELECT id, payload FROM node WHERE id=? AND kind='finding'", (finding_id,)
         ).fetchone()
@@ -584,7 +584,7 @@ class Store:
         asset_ids: list[int] | None,
     ) -> str:
         """The structured identity of a defect: class + endpoint + parameter
-        + anchored assets. A paraphrased title changes the words, not this —
+        + anchored assets. A paraphrased title changes the words, not this -
         which is exactly the case the exact-title rule misses."""
         anchor_keys: list[str] = []
         if asset_ids:
@@ -630,7 +630,7 @@ class Store:
         """A negative result is real work. Absent finding != clean target.
 
         The discovery gate: ``exhausted`` claims a route space has nothing
-        left in it — the claim that most reads as 'clean' — so it must name
+        left in it - the claim that most reads as 'clean' - so it must name
         how the space was enumerated. The ``discovery`` artifact lists the
         enumeration itself (wordlist run, method matrix, parameter sources,
         nested paths, docs/JS review); without one the claim is refused.
@@ -680,7 +680,7 @@ class Store:
         created_by: str = "human",
         constraints: dict | None = None,
     ) -> int:
-        """Begin a retest. The snapshot freezes what is being retested — a
+        """Begin a retest. The snapshot freezes what is being retested - a
         later edit of the finding cannot rewrite what was tested. One active
         retest per finding; the partial unique index is the lock."""
         row = self.db.execute(
@@ -729,7 +729,7 @@ class Store:
 
         An identical retry of an existing result is safe (idempotent); a
         second, different verdict is refused. reproduced/fixed upgrade
-        verification only from unverified/not_assessed/blocked — never demote
+        verification only from unverified/not_assessed/blocked - never demote
         an already-verified finding. fixed moves triage in the same
         transaction. inconclusive changes nothing but itself."""
         if verdict not in ("reproduced", "fixed", "inconclusive"):
@@ -754,7 +754,7 @@ class Store:
             ):
                 return {"id": retest_id, "state": row["state"], "duplicate": True}
             raise StoreError(
-                f"retest #{retest_id} already concluded: {row['state']} — "
+                f"retest #{retest_id} already concluded: {row['state']} - "
                 "a second verdict is refused"
             )
 
@@ -803,7 +803,7 @@ class Store:
 
     def retest_seal_stale(self) -> int:
         """Restart recovery: no pending/running retest survives the process
-        that started it — a retest left wedged forever is worse than none."""
+        that started it - a retest left wedged forever is worse than none."""
         cur = self.db.execute(
             "UPDATE retest SET state='stopped', updated_at=? "
             "WHERE state IN ('pending','running')",
@@ -813,7 +813,7 @@ class Store:
         return cur.rowcount
 
     def set_triage(self, finding_id: int, triage: str, reason: str = "") -> dict:
-        """The human's axis. Agents never call this — the tool layer refuses
+        """The human's axis. Agents never call this - the tool layer refuses
         them before they reach it."""
         if triage not in ("confirmed", "dismissed", "accepted_risk", "fixed"):
             raise StoreError(
@@ -854,7 +854,7 @@ class Store:
 
     def lineage(self, node_id: int) -> dict:
         """Parents (what this derived from) and yields (what it produced).
-        The covers edges of a digest are the fold layer, not causality — the
+        The covers edges of a digest are the fold layer, not causality - the
         members come back through digest_members instead."""
         parents = self.db.execute(
             "SELECT src_id, rel FROM edge WHERE dst_id=? AND rel<>'covers'",
@@ -873,12 +873,12 @@ class Store:
     # Persistence for cold-node compression: the round counter,
     # cold_since_round stamps, content versions,
     # digest nodes and the covers edges that are the source of truth for
-    # "which digest folds node X". The digest node stays even when superseded —
+    # "which digest folds node X". The digest node stays even when superseded -
     # the store destroys nothing; only the covers bookkeeping moves.
 
     def bump_round(self) -> int:
         """Advance the planner-round counter and return the new value. Called
-        once per planner wake-up — the debounce in coldgraph.py measures a
+        once per planner wake-up - the debounce in coldgraph.py measures a
         node's age in these rounds."""
         self.db.execute(
             "INSERT INTO meta (key, value) VALUES ('round_no', '1') "
@@ -922,7 +922,7 @@ class Store:
         self.db.commit()
 
     def content_versions(self) -> dict[int, int]:
-        """id → content_version for all nodes — the digest signature's
+        """id → content_version for all nodes - the digest signature's
         change-detection key (see the node_content_touch trigger)."""
         return {
             int(r["id"]): int(r["content_version"])
@@ -991,7 +991,7 @@ class Store:
         """Retire digest nodes (state→superseded) AND drop their covers
         edges, atomically, so the active-coverage set never covers a member
         twice (one member, one active digest). The digest node itself
-        remains — superseded is history, not destruction."""
+        remains - superseded is history, not destruction."""
         if not ids:
             return
         marks = ",".join("?" * len(ids))
@@ -1023,7 +1023,7 @@ def _norm_ws(s: str) -> str:
 
 
 def _blob_texts(db: sqlite3.Connection, base: Path, sha: str) -> tuple[list[str], bool]:
-    """The stored body as text, and whether it was cut — a missing quote in
+    """The stored body as text, and whether it was cut - a missing quote in
     a truncated body is unprovable either way, not absent."""
     row = db.execute("SELECT size, path FROM blob WHERE sha=?", (sha,)).fetchone()
     if row is None:
@@ -1042,7 +1042,7 @@ def verify_quotes(
     """Quote-vs-proof, at write time: every quote long enough to bind must
     appear, verbatim (whitespace-normalized), in the captured bodies of the
     exchange it cites. A quote that is not in the cited body is a paraphrase
-    or a fabrication — the finding is marked unverified, never silently
+    or a fabrication - the finding is marked unverified, never silently
     trusted. A body that is missing or truncated is not_assessed: silence is
     not proof against the quote either. Returns (verification, note)."""
     checked = 0
@@ -1103,7 +1103,7 @@ _PARAM_RE = re.compile(r"\bparam(?:eter)?\s*[\"'`:=]?\s*([A-Za-z0-9_\-\[\]]{2,})
 
 def _endpoint_hint(text: str) -> str:
     """The route a defect lives on, pulled from free text. First path-like
-    token wins: heuristic identity, deliberately cheap — the fingerprint
+    token wins: heuristic identity, deliberately cheap - the fingerprint
     only needs to be stable, not clever."""
     m = _ENDPOINT_RE.search(text or "")
     return m.group(1) if m else ""
@@ -1132,21 +1132,21 @@ def _check_evidence(db: sqlite3.Connection, evidence: list[dict]) -> None:
             row = db.execute("SELECT 1 FROM traffic WHERE id=?", (tid,)).fetchone()
             if row is None:
                 raise StoreError(
-                    f"evidence cites traffic {tid}, which does not exist — the "
+                    f"evidence cites traffic {tid}, which does not exist - the "
                     "proof must point at a captured exchange"
                 )
         elif kind == "blob":
             row = db.execute("SELECT 1 FROM blob WHERE sha=?", (ref,)).fetchone()
             if row is None:
                 raise StoreError(
-                    f"evidence cites blob {ref!r}, which does not exist — the "
+                    f"evidence cites blob {ref!r}, which does not exist - the "
                     "proof must point at a stored body"
                 )
 
 
 def _ev_kind(kind) -> str:
     """Evidence kinds the store knows: traffic, blob, text. A model inventing
-    a label ('response', 'http', ...) loses nothing — the quote is what
+    a label ('response', 'http', ...) loses nothing - the quote is what
     matters, so an unknown kind degrades to text instead of refusing the
     whole finding."""
     k = (kind or "text").strip().lower()

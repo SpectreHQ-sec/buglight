@@ -1,11 +1,11 @@
 """Reports are generated views.
 
-A report says what is broken and what it is worth — the fix is the vendor's
+A report says what is broken and what it is worth - the fix is the vendor's
 job, so there is no remediation section and never will be. The body is
 rendered from the store every time (Markdown is a view of db.sqlite, never
 edited in place), the CVSS score comes from the vector and nothing else,
 and a redaction linter marks any line that smells like a secret by kind and
-line number — never by value.
+line number - never by value.
 
 Exporting writes ``reports/<slug>-v<N>.md`` into the project folder and
 takes a versioned snapshot of the body in the ``report`` table.
@@ -45,7 +45,7 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern]] = [
 def lint(body: str) -> list[dict]:
     """Scan a rendered report for secret-looking lines.
 
-    Returns one flag per hit: ``{"kind": ..., "line": n}`` — what kind of
+    Returns one flag per hit: ``{"kind": ..., "line": n}`` - what kind of
     secret it looks like and where, never the value itself. Flags are a
     checklist for the human before submission, not a scrubber: the body is
     a generated view and stays as the store recorded it."""
@@ -94,10 +94,10 @@ def render_finding(store: Store, finding_id: int) -> str:
     if vector:
         try:
             s = cvss.evaluate(vector)
-            lines.append(f"- **severity** {s.severity} — CVSS {s.score:.1f}")
+            lines.append(f"- **severity** {s.severity} - CVSS {s.score:.1f}")
             lines.append(f"- **vector** `{s.vector}`")
         except cvss.CvssError:
-            lines.append(f"- **vector** `{vector}` (unparseable — no score)")
+            lines.append(f"- **vector** `{vector}` (unparseable - no score)")
     else:
         lines.append("- **severity** not scored (no vector)")
     lines.append(
@@ -107,11 +107,11 @@ def render_finding(store: Store, finding_id: int) -> str:
             if p.get("verification_level") is not None
             else ""
         )
-        + " — machine axis"
+        + " - machine axis"
     )
     if p.get("verification_note"):
         lines.append(f"  - {p['verification_note']}")
-    lines.append(f"- **triage** {p.get('triage', 'confirmed')} — human axis")
+    lines.append(f"- **triage** {p.get('triage', 'confirmed')} - human axis")
     lines.append(f"- **recorded** {row['created_at']}")
 
     assets = store.db.execute(
@@ -173,7 +173,7 @@ def render_finding(store: Store, finding_id: int) -> str:
             pp = json.loads(par["payload"])
             text = pp.get("summary") or pp.get("title") or pp.get("text") or ""
             lines.append(
-                f"- {par['kind']} #{par['id']}" + (f" — {text}" if text else "")
+                f"- {par['kind']} #{par['id']}" + (f" - {text}" if text else "")
             )
         lines.append("")
 
@@ -202,8 +202,8 @@ def render_finding(store: Store, finding_id: int) -> str:
 
 def render_engagement(store: Store, project_name: str) -> str:
     """The whole engagement as one document: scope, goals, findings,
-    coverage. Generated view — same rules as a single finding."""
-    lines = [f"# {project_name} — engagement report", ""]
+    coverage. Generated view - same rules as a single finding."""
+    lines = [f"# {project_name} - engagement report", ""]
 
     goals = store.db.execute(
         "SELECT payload, state FROM node WHERE kind='goal' ORDER BY id"
@@ -231,9 +231,9 @@ def render_engagement(store: Store, project_name: str) -> str:
         if vector:
             try:
                 s = cvss.evaluate(vector)
-                score = f" — CVSS {s.score:.1f} ({s.severity})"
+                score = f" - CVSS {s.score:.1f} ({s.severity})"
             except cvss.CvssError:
-                score = " — vector unparseable"
+                score = " - vector unparseable"
         lines.append(
             f"- **#{f['id']}** {fp.get('title', '')}{score} "
             f"[{fp.get('verification', 'unverified')}]"
@@ -255,7 +255,7 @@ def render_engagement(store: Store, project_name: str) -> str:
             if disc.get("exhausted"):
                 steps = [str(x) for x in disc.get("artifact") or []]
                 line += (
-                    " — route space exhausted (enumerated: "
+                    " - route space exhausted (enumerated: "
                     + "; ".join(steps[:3])
                     + ")"
                 )
@@ -273,7 +273,7 @@ def render_engagement(store: Store, project_name: str) -> str:
     if last_run is not None:
         lines.append(
             f"- last tour: {last_run['state']} (started {last_run['started_at']}, "
-            f"ended {last_run['ended_at'] or '—'})"
+            f"ended {last_run['ended_at'] or '-'})"
         )
         if last_run["state"] != "done":
             lines.append(
@@ -291,7 +291,7 @@ def render_engagement(store: Store, project_name: str) -> str:
                 )
             elif g["kind"] == "enumeration_unproven":
                 lines.append(
-                    f"  - route space unenumerated: {g['risk_class']} — clean "
+                    f"  - route space unenumerated: {g['risk_class']} - clean "
                     f"results recorded, but no enumeration of what was searched "
                     f"(declared on goal #{g['goal_id']})"
                 )
@@ -303,7 +303,7 @@ def render_engagement(store: Store, project_name: str) -> str:
     else:
         lines.append(
             "- every risk class declared on an open goal has at least one "
-            "coverage entry (examined — not necessarily clean)"
+            "coverage entry (examined - not necessarily clean)"
         )
     lines.append("")
 
@@ -326,7 +326,7 @@ def export(
 ) -> dict:
     """Snapshot the body, lint it, write the submission file.
 
-    ``node_id=None`` is the engagement summary — its own version line. The
+    ``node_id=None`` is the engagement summary - its own version line. The
     table row is the versioned source of the export; the .md file is
     its generated view in ``reports/``. Flags travel with the row so a
     later reader sees what was flagged at export time."""
@@ -366,7 +366,7 @@ def export(
 
 
 def list_exports(store: Store) -> list[dict]:
-    """Every exported submission, newest first — the reports shelf."""
+    """Every exported submission, newest first - the reports shelf."""
     rows = store.db.execute(
         "SELECT r.id, r.node_id, r.version, r.state, r.flags, r.created_at, "
         "r.body, n.kind, n.payload FROM report r "

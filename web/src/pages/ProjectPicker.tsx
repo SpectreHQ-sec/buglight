@@ -19,7 +19,7 @@ export default function ProjectPicker() {
     <div className="empty">
       <h1>Buglight</h1>
       <p>
-        no projects yet — create one with <code>buglight init &lt;name&gt;</code>
+        no projects yet - create one with <code>buglight init &lt;name&gt;</code>
       </p>
     </div>
   );

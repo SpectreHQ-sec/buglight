@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 /** One exchange, as the model saw it: the messages that went out, in order.
- *  The trace is the raw JSON the engine kept — this renders it readably and
+ *  The trace is the raw JSON the engine kept - this renders it readably and
  *  falls back to the raw text when it does not parse. */
 
 interface TraceMessage {

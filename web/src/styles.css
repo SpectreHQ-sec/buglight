@@ -1,4 +1,4 @@
-/* buglight UI — an instrument panel at night: near-black surfaces, hairline
+/* buglight UI - an instrument panel at night: near-black surfaces, hairline
    structure, one warm lamp. The data is the decoration; everything else gets
    out of the way. Severity and the amber lamp are the only colors that raise
    their voice. Compact scale: this is a tool, read while working. */
@@ -333,7 +333,7 @@ input[type="checkbox"]:checked::after {
   max-width: 310px;
 }
 .cfg input, .cfg select { width: 100%; box-sizing: border-box; }
-/* numbers are typed, not clicked — no spinner arrows */
+/* numbers are typed, not clicked - no spinner arrows */
 .cfg input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .cfg input[type="number"]::-webkit-outer-spin-button,
 .cfg input[type="number"]::-webkit-inner-spin-button {
