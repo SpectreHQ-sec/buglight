@@ -45,13 +45,14 @@ time.
 buglight init acme
 $EDITOR ~/.config/buglight/config.toml        # models + API keys (shared, secrets)
 $EDITOR ~/bugbounty/acme/config/scope.toml    # what is in and out of scope
-$EDITOR ~/bugbounty/acme/config/config.toml   # identities, mailboxes, H1 header (secrets)
+$EDITOR ~/bugbounty/acme/config/config.toml   # which identities, mailboxes, headers
 buglight serve                                # http://127.0.0.1:8733
 ```
 
-Then run the engine from the web UI (Overview → engine panel), or drive the store
-yourself through MCP. Both paths share one dispatch: the engine's tools are the MCP
-tools, and the same discipline applies to both.
+Then dial the run settings and scope from the web UI (Settings), start the engine
+(Overview → engine panel), or drive the store yourself through MCP. Both paths
+share one dispatch: the engine's tools are the MCP tools, and the same discipline
+applies to both.
 
 ## The surfaces
 
@@ -59,9 +60,12 @@ tools, and the same discipline applies to both.
 the foreground (same engine as `serve`); `report` renders or exports the engagement
 report from the store.
 
-**Web UI** (`http://127.0.0.1:8733`) - Overview (engine control, goals, hints,
-budgets), Surface (what exists), Findings (drawer with evidence, CVSS, triage,
-retests, exports), Traffic, Activity, Reports. The UI writes where the human may
+**Web UI** (`http://127.0.0.1:8733`) - Overview (engine control, goals, hints),
+Surface (what exists), Findings (drawer with evidence, CVSS, triage,
+retests, exports), Traffic, Activity, Reports, and Settings (the project's own
+files - the run dial, the scope consent, the access lists and egress headers -
+edited as forms, with models and accounts picked from the global roster by
+name). The UI writes where the human may
 write - scope, hints, goals, engine control, retests - through the same endpoints
 the CLI uses.
 

@@ -3,6 +3,7 @@ import {
   Activity,
   BarChart3,
   Bug,
+  Cog,
   FileText,
   LayoutDashboard,
   Lightbulb,
@@ -23,6 +24,7 @@ const NAV = [
   { to: "activity", label: "Activity", icon: Activity },
   { to: "stats", label: "Stats", icon: BarChart3 },
   { to: "reports", label: "Reports", icon: FileText },
+  { to: "settings", label: "Settings", icon: Cog },
 ];
 
 export default function App() {

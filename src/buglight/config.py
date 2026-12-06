@@ -29,7 +29,9 @@ The two files refuse each other's sections, loudly, naming where a section
 belongs: an ``[identity]`` (or any account) in the global file is right; in a
 project file it is an error (the project references, never defines). An
 ``[access]`` in the global file is an error (there is nothing project-specific
-to scope there).
+to scope there). A section a file does not hold at all is refused the same way:
+the schema is closed, and a rewrite - the settings panel writes these files as
+forms and rewrites them whole - must never drop what it does not understand.
 
 ``buglight init`` writes the project config 0600 with every section commented
 out, and scaffolds the global file the same way; both hold secrets and stay
@@ -93,7 +95,9 @@ global file leaves every roster empty.
 from __future__ import annotations
 
 import os
+import re
 import tomllib
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -384,6 +388,23 @@ def _str_list(table: dict, key: str, p: Path) -> frozenset[str]:
     return frozenset(val)
 
 
+def _table(p: Path, doc: dict, key: str, where: str) -> dict:
+    """A section that must be a table. `access = [...]` is a typo, not access."""
+    t = doc.get(key, {})
+    if not isinstance(t, dict):
+        raise ConfigError(f"{p}: [{where}] must be a table")
+    return t
+
+
+def _known(p: Path, table: dict, where: str, known: set[str]) -> None:
+    """A key outside the schema is refused, not ignored - the settings panel
+    rewrites the file whole, and a rewrite must never drop what the reader
+    silently skipped."""
+    stray = sorted(set(table) - known)
+    if stray:
+        raise ConfigError(f"{p}: {where}: unknown {', '.join(stray)}")
+
+
 def load(path: Path) -> ProjectAccess:
     """Read one project's config: its access-lists and its own non-secret
     settings. Missing file → empty access (the project may use nothing);
@@ -394,27 +415,6 @@ def load(path: Path) -> ProjectAccess:
         return ProjectAccess(path=p)
 
     doc = _parse(p)
-    for section in GLOBAL_SECTIONS:
-        if section in doc:
-            raise ConfigError(
-                f"{p}: [{section}] is global - the workspace, the model roster "
-                f"and the accounts live in {config_path()}; a project only "
-                "references them by nick in [access]"
-            )
-
-    access = doc.get("access", {})
-    identities = _str_list(access, "identities", p)
-    mailboxes = _str_list(access, "mailboxes", p)
-    oast = _str_list(access, "oast", p)
-
-    # [egress.headers] rides on every request the workbench sends. Name
-    # and value are both strings - a table here is a typo, not a header
-    egress_headers: dict[str, str] = {}
-    for name, value in doc.get("egress", {}).get("headers", {}).items():
-        if not isinstance(value, str):
-            raise ConfigError(f"{p}: egress.headers.{name}: value must be a string")
-        egress_headers[str(name)] = value
-
     # the tool filter is a dial, not a project section any more: it moved to
     # run.toml. Name the move rather than silently ignore a stale section.
     if "tool_filter" in doc:
@@ -422,6 +422,36 @@ def load(path: Path) -> ProjectAccess:
             f'{p}: [tool_filter] moved to run.toml - set tool_filter = "<nick>" '
             "(and tool_filter_min_chars) in config/run.toml"
         )
+    for section in GLOBAL_SECTIONS:
+        if section in doc:
+            raise ConfigError(
+                f"{p}: [{section}] is global - the workspace, the model roster "
+                f"and the accounts live in {config_path()}; a project only "
+                "references them by nick in [access]"
+            )
+    stray = sorted(set(doc) - set(PROJECT_SECTIONS))
+    if stray:
+        names = ", ".join(f"[{s}]" for s in stray)
+        raise ConfigError(
+            f"{p}: {names}: a project config holds [access] and [egress.headers]"
+        )
+
+    access = _table(p, doc, "access", "access")
+    _known(p, access, "access", {"identities", "mailboxes", "oast"})
+    identities = _str_list(access, "identities", p)
+    mailboxes = _str_list(access, "mailboxes", p)
+    oast = _str_list(access, "oast", p)
+
+    # [egress.headers] rides on every request the workbench sends. Name
+    # and value are both strings - a table here is a typo, not a header
+    egress = _table(p, doc, "egress", "egress")
+    _known(p, egress, "egress", {"headers"})
+    headers = _table(p, egress, "headers", "egress.headers")
+    egress_headers: dict[str, str] = {}
+    for name, value in headers.items():
+        if not isinstance(value, str):
+            raise ConfigError(f"{p}: egress.headers.{name}: value must be a string")
+        egress_headers[str(name)] = value
 
     return ProjectAccess(
         path=p,
@@ -445,3 +475,71 @@ def resolve(access: ProjectAccess, ws: Workspace) -> Config:
         oast={n: ws.oast[n] for n in access.oast if n in ws.oast},
         egress_headers=access.egress_headers,
     )
+
+
+_ESCAPES = {"\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+
+
+def toml_str(value: str) -> str:
+    """A tomllib-compatible basic string. Escapes what would end it early and
+    what a basic string may not hold raw - a header value or a rule note is
+    arbitrary text, and it must survive the round trip exactly."""
+    out = "".join(
+        _ESCAPES.get(c, f"\\u{ord(c):04x}" if ord(c) < 0x20 or ord(c) == 0x7F else c)
+        for c in value
+    )
+    return f'"{out}"'
+
+
+def _toml_key(name: str) -> str:
+    return name if re.fullmatch(r"[\w-]+", name) else toml_str(name)
+
+
+def _nick_list(nicks: Iterable[str]) -> str:
+    # sorted: the file is generated, so it must be deterministic
+    return "[" + ", ".join(toml_str(n) for n in sorted(nicks)) + "]"
+
+
+def _dump_access(access: ProjectAccess) -> str:
+    """The canonical body of a project config.toml: what the file holds, and
+    all of it. Comments do not survive a rewrite - the panel owns the file."""
+    lines = [
+        "# config/config.toml - what THIS engagement may use. No credentials",
+        "# here: the accounts live in the global config and are referenced by",
+        "# nick. Written by the settings panel - a save rewrites the whole file.",
+        "",
+        "[access]",
+        f"identities = {_nick_list(access.identities)}",
+        f"mailboxes = {_nick_list(access.mailboxes)}",
+        f"oast = {_nick_list(access.oast)}",
+    ]
+    if access.egress_headers:
+        lines += ["", "[egress.headers]"]
+        lines += [
+            f"{_toml_key(k)} = {toml_str(v)}"
+            for k, v in sorted(access.egress_headers.items())
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def save(access: ProjectAccess) -> None:
+    """Rewrite a project's config.toml from the access it is given - the
+    settings panel's door.
+
+    What lands is checked by the same reader that enforces it, and a file that
+    does not fully load is not overwritten: a rewrite must never drop what it
+    does not understand. Atomic replace, 0600 like the template it replaces."""
+    p = Path(access.path)
+    if p.exists():
+        load(p)  # a file that does not fully load is not overwritten
+    body = _dump_access(access)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".toml.tmp")
+    tmp.write_text(body)
+    try:
+        load(tmp)  # never land what would be refused on the next read
+    except ValueError:
+        tmp.unlink(missing_ok=True)
+        raise
+    os.chmod(tmp, 0o600)  # the file may hold account nicks - keep init's mode
+    os.replace(tmp, p)

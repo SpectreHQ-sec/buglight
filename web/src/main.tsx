@@ -9,6 +9,7 @@ import MapPage from "./pages/Map";
 import Reports from "./pages/Reports";
 import Overview from "./pages/Overview";
 import ProjectPicker from "./pages/ProjectPicker";
+import Settings from "./pages/Settings";
 import Surface from "./pages/Surface";
 import Stats from "./pages/Stats";
 import Traffic from "./pages/Traffic";
@@ -30,6 +31,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="activity" element={<Activity />} />
           <Route path="stats" element={<Stats />} />
           <Route path="reports" element={<Reports />} />
+          <Route path="settings" element={<Settings />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

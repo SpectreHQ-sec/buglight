@@ -42,18 +42,23 @@ kind the project may not use - and the effective config a tool sees is the
 an account the project may not use is simply absent and the tool's existing "no
 such identity" refusal fires. Each file refuses the other's sections, naming
 where they belong: an `[identity]` (or any account) in a project file, or an
-`[access]` in the global file, is an error. The global file holds the secrets
-and stays 0600; the store holds fingerprints, never values. A tool holding only
-a store finds the project config from it (`store.path.parent.parent / config`),
-then resolves it against the global accounts.
+`[access]` in the global file, is an error - and so is a section a file does not
+hold at all, since the three project files are rewritten whole when saved. The
+web UI's Settings tab is where they are edited: forms and pickers over the same
+three files, with the models and accounts picked from the global roster by name.
+The global file holds the secrets and stays 0600; the store holds fingerprints,
+never values. A tool holding only a store finds the project config from it
+(`store.path.parent.parent / config`), then resolves it against the global
+accounts.
 
 `run.toml` is the engine dial - the model per role (`planner`, `worker`, each a
 nick or a failover chain), an optional `tool_filter` model, workers, noise
 profile, token/turn/second budgets, patrol, trace. The planner and worker run on
-their own models; the planner's also drives cold-digest compression. The engine
-panel saves it on every change and on start; `buglight run` takes it for any flag
-not given and never writes it. Missing is the defaults; out of range is refused,
-never clamped. It holds no secrets: each model is a nick into the global roster.
+their own models; the planner's also drives cold-digest compression. The
+Settings tab edits it as a form and saves it whole; engine start saves the dial
+it ran, and `buglight run` takes it for any flag not given and never writes it.
+Missing is the defaults; out of range is refused, never clamped. It holds no
+secrets: each model is a nick into the global roster.
 
 ## 2. Two graphs, one anchor table
 

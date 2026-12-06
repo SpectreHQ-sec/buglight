@@ -47,8 +47,22 @@ class GoalCloseIn(BaseModel):
     proof: str = ""
 
 
+class ScopeRuleIn(BaseModel):
+    kind: str
+    value: str
+    in_scope: bool = True
+    note: str = ""
+
+
 class ScopeIn(BaseModel):
-    content: str
+    rules: list[ScopeRuleIn] = []
+
+
+class ProjectConfigIn(BaseModel):
+    identities: list[str] = []
+    mailboxes: list[str] = []
+    oast: list[str] = []
+    egress_headers: dict[str, str] = {}
 
 
 class EngineIn(BaseModel):
@@ -297,28 +311,89 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
 
     @app.get("/api/projects/{name}/scope")
     def scope_get(name: str):
-        path = project_or_404(name).scope_path
-        return {"content": path.read_text() if path.exists() else ""}
-
-    @app.put("/api/projects/{name}/scope")
-    def scope_put(name: str, body: ScopeIn):
-        """Rewrite scope.toml. Human only, and validated before it lands: the
-        consent must never be broken syntax."""
+        """The consent as a rule table - what the settings panel edits. A file
+        that does not fully load is a 400 naming it, never a guess."""
         from .scope import load_rules
 
         proj = project_or_404(name)
-        import tempfile
-
-        with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as tmp:
-            tmp.write(body.content)
-            tmp_path = Path(tmp.name)
         try:
-            load_rules(tmp_path)  # refuses garbage before anything is written
+            rules = load_rules(proj.scope_path)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
-        finally:
-            tmp_path.unlink(missing_ok=True)
-        proj.scope_path.write_text(body.content)
+        return {
+            "rules": [
+                {
+                    "kind": r.kind,
+                    "value": r.value,
+                    "in_scope": r.in_scope,
+                    "note": r.note or "",
+                }
+                for r in rules
+            ]
+        }
+
+    @app.put("/api/projects/{name}/scope")
+    def scope_put(name: str, body: ScopeIn):
+        """Replace scope.toml from the rule table. Human only, and validated
+        before it lands: the consent must never be broken syntax."""
+        from .scope import Rule, save_rules
+
+        proj = project_or_404(name)
+        rules = [
+            Rule(kind=r.kind, value=r.value, in_scope=r.in_scope, note=r.note or None)
+            for r in body.rules
+        ]
+        try:
+            save_rules(proj.scope_path, rules)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return {"ok": True}
+
+    @app.get("/api/projects/{name}/config")
+    def project_config_get(name: str):
+        """The project's own config.toml as it stands: the [access] lists and
+        the egress headers, plus the account nicks they can pick from - names
+        only, never a credential. A file that does not fully load is a 400
+        naming it."""
+        from . import config as config_mod
+
+        proj = project_or_404(name)
+        try:
+            access = config_mod.load(proj.config_path)
+            ws = config_mod.load_workspace()
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return {
+            "identities": sorted(access.identities),
+            "mailboxes": sorted(access.mailboxes),
+            "oast": sorted(access.oast),
+            "egress_headers": access.egress_headers,
+            "roster": {
+                "identities": sorted(ws.identities),
+                "mailboxes": sorted(ws.mailboxes),
+                "oast": sorted(ws.oast),
+            },
+        }
+
+    @app.put("/api/projects/{name}/config")
+    def project_config_put(name: str, body: ProjectConfigIn):
+        """Replace config.toml from the access lists and headers. Human only:
+        the project references global accounts by nick and never defines one,
+        so there is no credential here to write."""
+        from . import config as config_mod
+
+        proj = project_or_404(name)
+        access = config_mod.ProjectAccess(
+            path=proj.config_path,
+            identities=frozenset(body.identities),
+            mailboxes=frozenset(body.mailboxes),
+            oast=frozenset(body.oast),
+            egress_headers=dict(body.egress_headers),
+        )
+        try:
+            config_mod.save(access)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
         return {"ok": True}
 
     @app.post("/api/projects/{name}/engine/start")

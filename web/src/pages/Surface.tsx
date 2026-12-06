@@ -2,58 +2,6 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api, type Asset, type CoverageRow } from "../api";
 
-/** The consent, editable here and nowhere else in the UI. The server refuses
- *  broken syntax before it lands. */
-function ScopeEditor({ project }: { project: string }) {
-  const [content, setContent] = useState("");
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api.scopeGet(project).then((r) => setContent(r.content)).catch(console.error);
-  }, [project]);
-
-  const save = async () => {
-    setError(null);
-    setSaved(false);
-    try {
-      await api.scopePut(project, content);
-      setSaved(true);
-    } catch (e) {
-      setError(String(e));
-    }
-  };
-
-  return (
-    <section style={{ marginTop: 0 }}>
-      <div className="section-head">
-        <h2>scope.toml - the consent</h2>
-        <span className="hint">exclusions win; no match is denied by default</span>
-      </div>
-      <div className="card">
-        <textarea
-          className="scope-editor"
-          value={content}
-          spellCheck={false}
-          onChange={(e) => {
-            setContent(e.target.value);
-            setSaved(false);
-          }}
-        />
-        <div className="card-row" style={{ marginTop: 8 }}>
-          <span className="dim">
-            {saved && !error && <span style={{ color: "var(--green)" }}>saved - effective immediately</span>}
-            {error && <span style={{ color: "var(--red)" }}>{error}</span>}
-          </span>
-          <button className="button primary" onClick={save}>
-            save scope
-          </button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 /** What exists, and what has been examined - including the negatives. */
 export default function Surface() {
   const { project } = useParams();
@@ -82,8 +30,6 @@ export default function Surface() {
           onChange={(e) => setFilter(e.target.value)}
         />
       </header>
-
-      {project && <ScopeEditor project={project} />}
 
       <section>
         <div className="section-head">

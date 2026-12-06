@@ -8,7 +8,10 @@ use. The effective config a tool sees is the intersection - deny-by-default.
 
 A missing file is fine; a malformed or misplaced section is not - a typo in a
 file holding secrets must never be papered over, and an account defined in the
-wrong file must not be silently honored."""
+wrong file must not be silently honored. The schema is closed for the same
+reason: the settings panel rewrites the project file whole, so anything the
+reader would skip is anything the next save would drop - and `save` lands only
+what `load` would accept, over a file it can fully read."""
 
 import stat
 from pathlib import Path
@@ -141,6 +144,29 @@ def test_access_entries_must_be_lists_of_strings(tmp_path):
         config_mod.load(p)
 
 
+def test_an_unknown_section_is_refused_not_ignored(tmp_path):
+    """The schema is closed: the settings panel rewrites this file whole, so a
+    key the reader skipped would be a key the next save silently dropped."""
+    p = tmp_path / "config.toml"
+    p.write_text("[report]\nformat = 'pdf'\n")
+    with pytest.raises(config_mod.ConfigError, match=r"\[report\]"):
+        config_mod.load(p)
+
+
+def test_an_unknown_key_inside_a_known_section_is_refused(tmp_path):
+    p = tmp_path / "config.toml"
+    p.write_text("[access]\nidentities = []\nadmin = true\n")
+    with pytest.raises(config_mod.ConfigError, match="admin"):
+        config_mod.load(p)
+
+
+def test_a_section_must_be_a_table(tmp_path):
+    p = tmp_path / "config.toml"
+    p.write_text('access = ["acme-a"]\n')  # a list is a typo, not access
+    with pytest.raises(config_mod.ConfigError, match="access"):
+        config_mod.load(p)
+
+
 def test_init_writes_a_private_inert_template(tmp_path):
     """0600 because the global file will hold secrets; the project template is
     every section commented out so a fresh project may use nothing; never
@@ -196,3 +222,74 @@ def test_tool_filter_in_a_project_file_is_refused_as_moved(tmp_path):
     p.write_text('[tool_filter]\nllm = "local"\n')
     with pytest.raises(config_mod.ConfigError, match=r"moved to run\.toml"):
         config_mod.load(p)
+
+
+# ------------------------------------------- the settings panel's writer
+
+
+def test_save_writes_the_whole_file_and_it_loads_back(tmp_path):
+    """The panel's door onto config.toml: a save is a full canonical rewrite,
+    so what lands is exactly what the reader accepts - nicks, headers and all
+    the quoting a header name or value can need."""
+    p = tmp_path / "config.toml"
+    access = config_mod.ProjectAccess(
+        path=p,
+        identities=frozenset({"acme-b", "acme-a"}),
+        mailboxes=frozenset({"imap"}),
+        oast=frozenset(),
+        egress_headers={"User-Agent": 'hackerone/me "quoted"', "X-Odd Name": "c:\\tmp"},
+    )
+    config_mod.save(access)
+    assert config_mod.load(p) == access
+    assert stat.S_IMODE(p.stat().st_mode) == 0o600
+    # deterministic: the same access writes the same file
+    first = p.read_text()
+    config_mod.save(access)
+    assert p.read_text() == first
+
+
+def test_save_refuses_over_a_file_it_cannot_fully_read(tmp_path):
+    """A rewrite must never drop what it does not understand - a hand section
+    is refused and named until a human resolves it, and the file survives."""
+    p = tmp_path / "config.toml"
+    p.write_text("[access]\nidentities = []\n\n[report]\nformat = 'pdf'\n")
+    with pytest.raises(config_mod.ConfigError, match=r"\[report\]"):
+        config_mod.save(config_mod.ProjectAccess(path=p))
+    assert "[report]" in p.read_text()  # untouched
+
+
+def test_save_writes_an_access_with_nothing_in_it(tmp_path):
+    """Empty is a real state - deny-by-default is what it means - so the file
+    says it out loud instead of going missing."""
+    p = tmp_path / "config.toml"
+    config_mod.save(config_mod.ProjectAccess(path=p))
+    access = config_mod.load(p)
+    assert (access.identities, access.mailboxes, access.oast) == (
+        frozenset(),
+        frozenset(),
+        frozenset(),
+    )
+    assert access.egress_headers == {}
+
+
+def test_a_header_value_is_arbitrary_text_and_round_trips(tmp_path):
+    """A pasted value can hold anything - quotes, backslashes, a newline. The
+    dumper escapes it; the reader gives it back exactly."""
+    p = tmp_path / "config.toml"
+    access = config_mod.ProjectAccess(
+        path=p, egress_headers={"User-Agent": 'a "b" \\ c\nd\te'}
+    )
+    config_mod.save(access)
+    assert config_mod.load(p).egress_headers == {"User-Agent": 'a "b" \\ c\nd\te'}
+
+
+def test_save_never_lands_a_body_the_reader_would_refuse(tmp_path, monkeypatch):
+    """The guard is the contract: whatever produced the body, a save lands
+    only what the reader would accept - and on refusal the old file stands."""
+    p = tmp_path / "config.toml"
+    p.write_text("[access]\nidentities = []\n")
+    monkeypatch.setattr(config_mod, "_dump_access", lambda a: "[access\n")
+    with pytest.raises(ValueError):
+        config_mod.save(config_mod.ProjectAccess(path=p))
+    assert p.read_text() == "[access]\nidentities = []\n"
+    assert list(tmp_path.glob("*.tmp")) == []  # and no half-write left behind

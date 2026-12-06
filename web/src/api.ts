@@ -253,6 +253,25 @@ export interface RunConfig {
   config_error: string | null;
 }
 
+/** One rule of the consent (config/scope.toml): what may or may not be
+ *  touched. Exclusions win; no match is denied by default. */
+export interface ScopeRule {
+  kind: string;
+  value: string;
+  in_scope: boolean;
+  note: string;
+}
+
+/** The project's own config.toml: what this engagement may use. The roster
+ *  carries nicks only - a credential never leaves the global file. */
+export interface ProjectConfig {
+  identities: string[];
+  mailboxes: string[];
+  oast: string[];
+  egress_headers: Record<string, string>;
+  roster: { identities: string[]; mailboxes: string[]; oast: string[] };
+}
+
 export interface EngineStatus {
   running: boolean;
   run: {
@@ -334,9 +353,12 @@ export const api = {
       state,
       proof,
     }),
-  scopeGet: (p: string) => get<{ content: string }>(`/api/projects/${p}/scope`),
-  scopePut: (p: string, content: string) =>
-    send<{ ok: boolean }>("PUT", `/api/projects/${p}/scope`, { content }),
+  scopeGet: (p: string) => get<{ rules: ScopeRule[] }>(`/api/projects/${p}/scope`),
+  scopePut: (p: string, rules: ScopeRule[]) =>
+    send<{ ok: boolean }>("PUT", `/api/projects/${p}/scope`, { rules }),
+  configGet: (p: string) => get<ProjectConfig>(`/api/projects/${p}/config`),
+  configSave: (p: string, body: Omit<ProjectConfig, "roster">) =>
+    send<{ ok: boolean }>("PUT", `/api/projects/${p}/config`, body),
 
   // ---- reports: generated views, exported submissions ----
   reportPreview: (p: string, findingId: number) =>
