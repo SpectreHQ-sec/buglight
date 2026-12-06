@@ -193,12 +193,14 @@ pip install -e ".[dev]"
 ruff check src tests           # lint
 pytest                         # tests
 
-cd web && npm install && npm run build   # UI → src/buglight/web/ (shipped in the wheel)
-cd .. && python -m build                 # wheel + sdist in dist/
-pip install dist/buglight-*.whl          # install what you just built
+python -m build                # wheel + sdist in dist/; builds the UI (needs Node)
+pip install dist/buglight-*.whl  # install what you just built
 ```
 
-The UI build output is committed so the wheel needs no Node toolchain.
+The wheel build renders the UI itself (a hatch hook runs `npm run build`) and
+bundles the result, so installing a built wheel needs no Node. `src/buglight/web/`
+is a build artifact, not committed. For live UI work run `cd web && npm run dev`
+(vite on 5173, proxying the API and MCP to a running `buglight serve`).
 Conventions - typing, docstrings, the tool discipline, known traps - live in
 [AGENTS.md](AGENTS.md); the human workflow is in
 [CONTRIBUTING.md](CONTRIBUTING.md).

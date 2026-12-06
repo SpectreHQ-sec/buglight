@@ -11,8 +11,11 @@ git clone <repo> && cd buglight
 pip install -e ".[dev]"          # or: uv pip install -e ".[dev]"
 ```
 
-For the web UI: `cd web && npm install && npm run build` (output goes to
-`src/buglight/web/` and is committed - the wheel ships the UI).
+For live web UI work: `cd web && npm run dev` runs vite on 5173, proxying the
+API and MCP to a running `buglight serve`. The production bundle builds into
+`src/buglight/web/`, which is a build artifact and not committed - the wheel
+build (`python -m build`) renders it via `hatch_build.py` and ships it, so a
+built wheel needs no Node.
 
 ## Before you commit
 

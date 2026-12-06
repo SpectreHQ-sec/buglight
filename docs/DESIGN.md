@@ -18,9 +18,11 @@ this repository - modules, schema, engine loop, tool surface.
 ```
 
 The framework itself is one repo and one wheel: `web/` holds the React UI
-source, `npm run build` compiles into `src/buglight/web/`, and the wheel ships
-the built UI - `pip install buglight` needs no Node. `buglight serve` hands it
-all out on one port: UI at `/`, REST at `/api/*`, MCP at `/mcp`.
+source, `npm run build` compiles into `src/buglight/web/`. That output is a
+build artifact, not committed - the wheel build renders it (`hatch_build.py`
+runs the npm build) and ships it, so `pip install buglight` needs no Node.
+`buglight serve` hands it all out on one port: UI at `/`, REST at `/api/*`,
+MCP at `/mcp`.
 
 A folder is a project once it has a `config/config.toml` or a `data/db.sqlite`.
 `buglight init` creates both subfolders; discovery is a directory scan, not a
