@@ -338,9 +338,10 @@ def test_project_config_save_lands_and_scopes_the_effective_config(client, tmp_p
     # the human's call, never a save side effect
     assert r["identities"] == ["acme-a", "ghost"]
     assert r["egress_headers"] == {"User-Agent": "hackerone/me"}
-    assert 'identities = ["acme-a", "ghost"]' in (
-        tmp_path / "acme" / "config" / "config.toml"
-    ).read_text()
+    assert (
+        'identities = ["acme-a", "ghost"]'
+        in (tmp_path / "acme" / "config" / "config.toml").read_text()
+    )
 
 
 def test_project_config_save_refuses_over_a_file_it_cannot_read(client, tmp_path):
