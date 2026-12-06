@@ -119,5 +119,25 @@ A full message:
   publication (PyPI, releases) are the maintainer's call, made explicitly.
 - No third-party source, prompts, table names, log prefixes or ports copied
   in. Ideas are fine; expression and identifiers are not.
-- No secrets anywhere in the repo. They live in each project's
-  `.buglight/config.toml` and nowhere else.
+- No secrets anywhere in the repo. They live in the global
+  `~/.config/buglight/config.toml` (accounts and keys) and nowhere else.
+
+## Releasing (maintainers)
+
+A release is a git tag - and pushing a tag needs write access, so only
+maintainers can cut one (a fork PR can never carry a tag in).
+
+1. Bump `__version__` in `src/buglight/__init__.py` (the single source) and
+   merge it through a normal PR.
+2. Tag the merged commit and push the tag:
+   ```
+   git tag -s v0.2.0 -m "v0.2.0"
+   git push origin v0.2.0
+   ```
+3. `.github/workflows/release.yml` runs on the tag: it checks the tag matches
+   `__version__`, runs the suite, builds the wheel + sdist, and publishes a
+   GitHub Release with notes grouped by `.github/release.yml`. A pre-release
+   suffix (`v0.2.0-rc1`) publishes a pre-release.
+
+PyPI is not automated yet - publishing there stays a manual, deliberate step
+until the package goes public.

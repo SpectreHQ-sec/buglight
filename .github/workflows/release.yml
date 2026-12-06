@@ -1,0 +1,55 @@
+name: Release
+
+# A release is a tag. Pushing a tag needs write access, so only maintainers can
+# cut one - a fork PR can never carry a tag in. This builds the artifacts and
+# publishes a GitHub Release with notes grouped by .github/release.yml.
+# (PyPI publishing is deliberately not here yet - it stays a manual step until
+# the package goes public.)
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write # create the Release and upload its assets
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      # The version is single-sourced in __init__.py; a tag that disagrees would
+      # ship a wheel whose metadata lies. Refuse before building anything.
+      - name: Tag matches __version__
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          code="$(python -c "import re; print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', open('src/buglight/__init__.py').read()).group(1))")"
+          if [ "$tag" != "$code" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match __version__ $code"
+            exit 1
+          fi
+
+      # A release never ships red code, even if the tag sits off a gated main.
+      - run: pip install -e ".[dev]"
+      - run: pytest tests/ -q
+      - run: pip install build twine
+      - run: python -m build
+      - run: twine check dist/*
+
+      # Grouped notes come from .github/release.yml; a pre-release suffix on the
+      # tag (v1.2.0-rc1) publishes a pre-release.
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes $prerelease
