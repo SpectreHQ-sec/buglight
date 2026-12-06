@@ -336,15 +336,23 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
             rs = runconfig.merge(proj.run_settings(), body.model_dump())
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc  # names its own file
+        from . import config as config_mod
+
+        # the model roster is global; a bad nick names the global file
+        try:
+            roster = config_mod.load_workspace().llm
+            # one nick, or a comma chain = failover pool in that order
+            llm = build_llm(rs.llm, roster)
+        except ValueError as exc:
+            raise HTTPException(400, f"{exc} in {config_mod.config_path()}") from exc
+        # identities, headers and the tool filter are the project's own
         try:
             cfg = proj.config()
-            # one nick, or a comma chain = failover pool in that order
-            llm = build_llm(rs.llm, cfg.llm)
             # the optional local filter on tool output; None when the
             # config carries no [tool_filter] section
             from .tool_filter import build as build_filter
 
-            result_filter = build_filter(cfg)
+            result_filter = build_filter(cfg, roster)
         except ValueError as exc:
             raise HTTPException(400, f"{exc} in {proj.config_path}") from exc
         egress = Egress(
@@ -379,10 +387,12 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
 
     @app.get("/api/projects/{name}/run-config")
     def run_config_get(name: str):
-        """The saved dial plus the choices it can take: profile nicks from
-        the project config (names only - never a key or a base_url)."""
+        """The saved dial plus the choices it can take: model nicks from the
+        global roster (names only - never a key or a base_url). A broken config,
+        global or project, is surfaced as config_error so the panel can warn."""
         from dataclasses import asdict
 
+        from . import config as config_mod
         from . import runconfig
 
         proj = project_or_404(name)
@@ -391,9 +401,14 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         try:
-            profiles, config_error = sorted(proj.config().llm), None
+            profiles, config_error = sorted(config_mod.load_workspace().llm), None
         except ValueError as exc:
             profiles, config_error = [], str(exc)
+        if config_error is None:  # the roster is fine; is the project config?
+            try:
+                proj.config()
+            except ValueError as exc:
+                config_error = str(exc)
         return {
             "settings": settings,
             "llm_profiles": profiles,

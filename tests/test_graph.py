@@ -131,13 +131,13 @@ def test_lineage(store):
 
 def test_project_store_layout(tmp_path):
     root = tmp_path / "acme"
-    (root / ".buglight").mkdir(parents=True)
+    (root / "data").mkdir(parents=True)
     s = project_store(root)
     try:
         s.asset_upsert("root_domain", "acme.test")
     finally:
         s.close()
-    assert (root / ".buglight" / "db.sqlite").exists()
+    assert (root / "data" / "db.sqlite").exists()
 
 
 def test_concurrent_store_opens_do_not_race_the_schema(tmp_path):

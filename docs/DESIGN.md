@@ -7,13 +7,13 @@ this repository - modules, schema, engine loop, tool surface.
 ## 1. Shape on disk
 
 ```
-~/.config/buglight/config.toml        global: [workspace] root, nothing else
+~/.config/buglight/config.toml        global: [workspace] root + model roster [llm.*] (0600)
 ~/bugbounty/<name>/                   one project = one folder
-  .buglight/db.sqlite                 the whole store (this schema)
-  .buglight/blobs/                    content-addressed bodies
-  .buglight/config.toml               identities, mailboxes, LLM, OAST, headers (0600)
-  .buglight/run.toml                  engine dial: model nick, workers, noise, budgets
-  scope.toml                          what may be touched; the consent
+  config/config.toml                  identities, mailboxes, OAST, headers (0600)
+  config/scope.toml                   what may be touched; the consent
+  config/run.toml                     engine dial: model nick, workers, noise, budgets
+  data/db.sqlite                      the whole store (this schema)
+  data/blobs/                         content-addressed bodies
   reports/                            exported submissions
 ```
 
@@ -22,26 +22,29 @@ source, `npm run build` compiles into `src/buglight/web/`, and the wheel ships
 the built UI - `pip install buglight` needs no Node. `buglight serve` hands it
 all out on one port: UI at `/`, REST at `/api/*`, MCP at `/mcp`.
 
-A folder is a project iff it contains `.buglight/`. `buglight init` creates one;
-discovery is a directory scan, not a registry table. Copy the folder to move the
-engagement, delete it to forget it.
+A folder is a project once it has a `config/config.toml` or a `data/db.sqlite`.
+`buglight init` creates both subfolders; discovery is a directory scan, not a
+registry table. Copy the folder to move the engagement, delete it to forget it.
 
-The global config names the workspace root - the one thing that cannot live in
-a project, since it is how projects are found. Everything an engagement reaches
-out with is the project's own `.buglight/config.toml`: `[identity.<nick>]`,
-`[mailbox.<nick>]`, `[llm.<nick>]` (a local model included), `[oast.<nick>]`,
-`[egress.headers]` and `[tool_filter]`. No inheritance: two programs never share
-an account or a wire header by accident. A project section found in the global
-file is an error naming where it belongs, never a silent fallback or a silent
-drop. Secrets live in project config files and nowhere else; the store holds
-fingerprints, never values. A tool holding only a store finds the config next
-to it (`store.path.parent`).
+Config is split by owner. The global file holds what is *yours*, shared by every
+engagement: `[workspace]` (the project root - the one thing that cannot live in
+a project, since it is how projects are found) and the model roster `[llm.<nick>]`
+(provider, model, base_url, api_key - a local model included), pasted once, not
+per program. The project's own `config/config.toml` holds what the *engagement*
+reaches out with: `[identity.<nick>]`, `[mailbox.<nick>]`, `[oast.<nick>]`,
+`[egress.headers]` and `[tool_filter]`. No inheritance between projects: two
+programs never share an account or a wire header by accident. Each file refuses
+the other's sections, naming where they belong - an `[llm.*]` in a project file
+or an `[identity]` in the global file is an error, never a silent fallback or
+drop. Both files hold secrets (identity passwords, API keys) and stay 0600; the
+store holds fingerprints, never values. A tool holding only a store finds the
+project config from it (`store.path.parent.parent / config`).
 
 `run.toml` is the engine dial - model nick (or failover chain), workers, noise
 profile, token/turn/second budgets, patrol, trace. The engine panel saves it on
 every change and on start; `buglight run` takes it for any flag not given and
 never writes it. Missing is the defaults; out of range is refused, never
-clamped. It holds no secrets: the model is a nick into `config.toml`.
+clamped. It holds no secrets: the model is a nick into the global roster.
 
 ## 2. Two graphs, one anchor table
 

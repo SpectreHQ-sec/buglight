@@ -7,12 +7,12 @@ def test_init_and_list(tmp_path, capsys):
     assert main(["init", "acme", "--root", str(tmp_path)]) == 0
     assert main(["list", "--root", str(tmp_path)]) == 0
     out = capsys.readouterr().out
-    assert "acme" in out and ".buglight" in out
+    assert "acme" in out and "config.toml" in out
 
 
 def test_scope_check_exit_codes(tmp_path):
     main(["init", "acme", "--root", str(tmp_path)])
-    scope = tmp_path / "acme" / "scope.toml"
+    scope = tmp_path / "acme" / "config" / "scope.toml"
     scope.write_text(
         '[[rule]]\nkind = "wildcard"\nvalue = "*.acme.test"\n'
         '[[rule]]\nkind = "url"\nvalue = "https://api.acme.test/admin"\n'
@@ -97,20 +97,20 @@ def test_stale_global_sections_exit_2_naming_the_move(tmp_path, monkeypatch, cap
     monkeypatch.setenv("BUGLIGHT_CONFIG", str(g))
     assert main(["list"]) == 2
     err = capsys.readouterr().err
-    assert "[egress]" in err and ".buglight/config.toml" in err
+    assert "[egress]" in err and "config/config.toml" in err
 
 
 def test_init_names_the_project_config(tmp_path, capsys):
     assert main(["init", "acme", "--root", str(tmp_path)]) == 0
     out = capsys.readouterr().out
-    assert str(tmp_path / "acme" / ".buglight" / "config.toml") in out
+    assert str(tmp_path / "acme" / "config" / "config.toml") in out
 
 
 def test_run_refuses_a_broken_dial_naming_the_file(tmp_path, capsys):
     """buglight run reads the panel's run.toml for every flag not given; a
     malformed one stops it before anything is sent."""
     main(["init", "acme", "--root", str(tmp_path)])
-    rt = tmp_path / "acme" / ".buglight" / "run.toml"
+    rt = tmp_path / "acme" / "config" / "run.toml"
     rt.write_text('noise = "loud"\n')
     assert main(["run", "acme", "--root", str(tmp_path)]) == 2
     assert str(rt) in capsys.readouterr().err

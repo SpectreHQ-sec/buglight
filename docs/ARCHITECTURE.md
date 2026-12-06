@@ -60,28 +60,32 @@ Key ideas:
 
 ## 2. Where configuration lives
 
-Settings live only in the project folder. The global file names the workspace
-root and nothing else - there is no inheritance.
+Config is split by owner. The global file holds what is yours, shared by every
+engagement - the workspace root and the model roster. The project folder holds
+what the engagement reaches out with. There is no inheritance between projects.
 
 ```mermaid
 flowchart TB
-  G["~/.config/buglight/config.toml<br/>[workspace] root ONLY"]
+  G["~/.config/buglight/config.toml - mode 0600<br/>[workspace] root + model roster [llm.*] with API keys"]
 
   subgraph PROJ["project folder - one per engagement"]
     direction TB
-    C[".buglight/config.toml - mode 0600<br/>identities, LLM profiles, OAST,<br/>mailbox, egress headers, tool_filter"]
-    R[".buglight/run.toml<br/>engine dials: llm, workers, noise,<br/>budget_tokens, turns, seconds, trace"]
-    S[".buglight/scope.toml<br/>the consent: in / out of scope"]
-    DB[("db.sqlite<br/>the store")]
-    BLOB["blobs/<br/>request and response bodies"]
+    C["config/config.toml - mode 0600<br/>identities, OAST, mailbox,<br/>egress headers, tool_filter"]
+    R["config/run.toml<br/>engine dials: llm, workers, noise,<br/>budget_tokens, turns, seconds, trace"]
+    S["config/scope.toml<br/>the consent: in / out of scope"]
+    DB[("data/db.sqlite<br/>the store")]
+    BLOB["data/blobs/<br/>request and response bodies"]
   end
 
-  G -->|names where projects live| PROJ
+  G -->|names where projects live, and the models they pick by nick| PROJ
 ```
 
-- **Secrets** (API keys, identity credentials) live only in
-  `.buglight/config.toml` at mode `0600`. Never in the store, never in the repo.
-  The store keeps fingerprints, never values.
+- **Secrets** (API keys, identity credentials) live only in the config files at
+  mode `0600` - API keys in the global roster, identity credentials in the
+  project config. Never in the store, never in the repo. The store keeps
+  fingerprints, never values.
+- **`[llm.*]`** is global: a model roster pasted once, picked per project by
+  nick (an `[llm.*]` in a project file is refused).
 - **`run.toml`** is the engine dial and persists per project, so the UI shows
   your last settings on reload.
 - **`scope.toml`** is the consent boundary the egress enforces.

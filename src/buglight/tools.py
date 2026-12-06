@@ -98,7 +98,7 @@ class WriteContext:
     run_id: int | None = None
     log: bool = True
     oast: OASTPool | None = None  # None → the project config's pool
-    config: Config | None = None  # None → the store's .buglight/config.toml
+    config: Config | None = None  # None → the project's config/config.toml
     opening: dict | None = None  # the situation this thread was briefed with
 
     def note(
@@ -630,8 +630,10 @@ def _config(ctx: WriteContext):
 
     if ctx.config is not None:
         return ctx.config
+    # the store is <project>/data/db.sqlite; the config is <project>/config/
+    project_root = ctx.store.path.parent.parent
     try:
-        return config_mod.load(config_mod.project_config_path(ctx.store.path.parent))
+        return config_mod.load(config_mod.project_config_path(project_root))
     except ValueError as exc:
         raise ToolRefused(f"project config unreadable: {exc}") from exc
 

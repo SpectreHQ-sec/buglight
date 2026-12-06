@@ -118,4 +118,4 @@ def test_poller_without_a_pool_uses_the_projects_config(ws, monkeypatch):
         )
         s.db.commit()
     assert poll_once(ws, None) == 0
-    assert seen == [ws / "demo" / ".buglight" / "config.toml"]
+    assert seen == [ws / "demo" / "config" / "config.toml"]

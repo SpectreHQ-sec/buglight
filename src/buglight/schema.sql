@@ -1,4 +1,4 @@
--- buglight store: one SQLite file per project (~/bugbounty/<name>/.buglight/db.sqlite).
+-- buglight store: one SQLite file per project (~/bugbounty/<name>/data/db.sqlite).
 -- Two linked graphs (asset + exploration) and everything that hangs off them.
 -- Idempotent: applied in full on every open, then migrations run on top.
 
@@ -138,7 +138,7 @@ CREATE TABLE IF NOT EXISTS blob (
     sha        TEXT PRIMARY KEY,
     size       INTEGER NOT NULL,
     mime       TEXT NOT NULL DEFAULT 'application/octet-stream',
-    path       TEXT NOT NULL,          -- relative to .buglight/blobs/
+    path       TEXT NOT NULL,          -- relative to data/blobs/
     ref_count  INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

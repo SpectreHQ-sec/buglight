@@ -18,9 +18,12 @@ this file is *how* we write it down.
 
 ## What this project is allowed to be
 
-- One project folder per engagement; the per-project SQLite store is the
-  **single source of truth**. Markdown and reports are generated views
-  rendered from the store on demand - never a second source of truth.
+- One project folder per engagement, two subfolders: `config/` holds the
+  files a human edits (`config.toml`, `scope.toml`, `run.toml`) and `data/`
+  holds the store (`db.sqlite`) and its `blobs/`. The per-project SQLite store
+  is the **single source of truth**; Markdown and reports are generated views
+  rendered from it on demand - never a second source of truth. A folder is a
+  project once it has a `config/config.toml` or a `data/db.sqlite`.
 - **Scope is the consent.** Out of scope is refused before the wire; what is
   in scope needs no further permission. There is no per-action approval flow.
 - **Every write goes through `buglight/tools.py`.** The engine's tools *are*
@@ -30,11 +33,17 @@ this file is *how* we write it down.
   enforced only by prompt text is not enforced.
 - Things that are human faces - `kill`, scope editing - exist as CLI/UI only.
   They are deliberately **not** tools and must never become tools.
-- Secrets live in the project's `.buglight/config.toml` (0600) and nowhere
-  else; `~/.config/buglight/config.toml` names the workspace root and nothing
-  more - a project section there is an error, never a fallback. The
-  store keeps fingerprints, never values. No `.env`, no generated secrets,
-  nothing secret in the repo. Accounts are named by identity nick
+- Config is split by owner. `~/.config/buglight/config.toml` (global, 0600)
+  holds what is **yours**, shared by every engagement: `[workspace]` (the
+  project root) and the model roster `[llm.*]` with its API keys. A project's
+  `config/config.toml` (0600) holds what the **engagement** reaches out with:
+  identities, mailboxes, OAST servers, wire headers, the tool filter. Each
+  file refuses the other's sections loudly, naming where they belong - an
+  `[llm.*]` in a project file is an error (the roster is global); an
+  `[identity]` in the global file is an error (it would leak one program's
+  account into another). Nothing is inherited between projects. The store
+  keeps fingerprints, never values. No `.env`, no generated secrets, nothing
+  secret in the repo. Accounts are named by identity nick
   (`identity: "acme-user-a"`): the agent names the account, the egress
   injects the credential, and no tool result ever carries a secret or a
   live session cookie.

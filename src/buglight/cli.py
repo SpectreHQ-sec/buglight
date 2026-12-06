@@ -74,13 +74,13 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="workspace root (default: config workspace.root)",
     )
-    # every dial defaults to None = the project's .buglight/run.toml (what the
+    # every dial defaults to None = the project's config/run.toml (what the
     # engine panel last saved), falling back to runconfig.RunSettings
     p_run.add_argument(
         "--llm",
         default=None,
-        help="llm profile nick from the project's .buglight/config.toml; a "
-        "comma chain (main,backup) is a failover pool in that order",
+        help="llm profile nick from the global ~/.config/buglight/config.toml; "
+        "a comma chain (main,backup) is a failover pool in that order",
     )
     p_run.add_argument("--workers", type=int, default=None)
     p_run.add_argument("--noise", default=None, choices=list(NOISE_PROFILES))
@@ -155,10 +155,13 @@ def _dispatch(args: argparse.Namespace) -> int:
 
 def cmd_init(args: argparse.Namespace) -> int:
     proj = project_mod.init_project(args.name, args.root)
+    # scaffold the global file too, so the operator sees where keys/models go
+    glob = config_mod.write_global_template()
     print(f"project: {proj.path}")
     print(f"store:   {proj.store_path}")
     print(f"scope:   {proj.scope_path}  (edit this - it is the consent)")
-    print(f"config:  {proj.config_path}  (identities, llm, headers - secrets)")
+    print(f"config:  {proj.config_path}  (identities, mailboxes, headers - secrets)")
+    print(f"global:  {glob}  (workspace root + model roster with API keys)")
     return 0
 
 
@@ -239,14 +242,15 @@ def cmd_run(args: argparse.Namespace) -> int:
         },
     )
     cfg = proj.config()
+    roster = config_mod.load_workspace().llm  # the model roster is global
     try:
         # one nick, or a comma chain 'main,backup' = failover order
-        llm = build_llm(rs.llm, cfg.llm)
+        llm = build_llm(rs.llm, roster)
         # the optional local filter on tool output; None when the
         # config carries no [tool_filter] section
         from .tool_filter import build as build_filter
 
-        result_filter = build_filter(cfg)
+        result_filter = build_filter(cfg, roster)
     except ValueError as exc:
         print(f"{exc} in {proj.config_path}", file=sys.stderr)
         return 2

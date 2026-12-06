@@ -67,7 +67,7 @@ def create_server(root: Path | None = None, only: str | None = None):
 
     @server.tool()
     def project_list() -> list[dict]:
-        """Projects in the workspace (folders holding .buglight/)."""
+        """Projects in the workspace (folders with a config/ or data/ store)."""
         from .project import discover
 
         return [

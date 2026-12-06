@@ -104,7 +104,7 @@ def mk_send_env(server, tmp_path, monkeypatch, handler, identities=None):
     """Scope for acme.test, a mock transport behind the egress seam."""
     from buglight.egress import Egress, Governor
 
-    (tmp_path / "ws" / "demo" / "scope.toml").write_text(
+    (tmp_path / "ws" / "demo" / "config" / "scope.toml").write_text(
         '[[rule]]\nkind = "domain"\nvalue = "acme.test"\n'
     )
 
@@ -209,7 +209,7 @@ def test_mailbox_tools_live_on_the_server(server, tmp_path, monkeypatch):
     from buglight import mail as mail_mod
 
     # the project's own config, found next to its store - no global layer
-    cfgp = tmp_path / "ws" / "demo" / ".buglight" / "config.toml"
+    cfgp = tmp_path / "ws" / "demo" / "config" / "config.toml"
     cfgp.write_text(
         "[identity.acme-a]\n"
         "kind = 'form'\n"

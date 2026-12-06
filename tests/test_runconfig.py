@@ -1,4 +1,4 @@
-"""Run settings: the engine dial is kept per project in .buglight/run.toml.
+"""Run settings: the engine dial is kept per project in config/run.toml.
 
 A missing file is the defaults; a saved one round-trips exactly; anything
 malformed or out of range is refused with the file named - never clamped,
@@ -88,6 +88,6 @@ def test_projects_keep_their_own_dial(tmp_path):
     a = init_project("acme", tmp_path)
     b = init_project("globex", tmp_path)
     runconfig.save(a.run_config_path, runconfig.RunSettings(noise="stealth"))
-    assert a.run_config_path == a.marker / "run.toml"
+    assert a.run_config_path == a.config_dir / "run.toml"
     assert a.run_settings().noise == "stealth"
     assert b.run_settings() == runconfig.RunSettings()

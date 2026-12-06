@@ -3,9 +3,9 @@
 The engine panel used to forget everything on reload and fall back to
 hard-coded defaults, so a program tuned to ``stealth`` and ``cheap`` silently
 started its next tour on ``balanced`` and ``default``. The dial now lives in
-``<project>/.buglight/run.toml``: the UI writes it on every change and on
+``<project>/config/run.toml``: the UI writes it on every change and on
 start, ``buglight run`` reads it for any flag not given. No secrets here -
-the model is a nick into the project's ``config.toml``, never a key.
+the model is a nick into the global ``config.toml`` roster, never a key.
 
 A missing file is the defaults. A malformed one is an error naming the file:
 a typo must not quietly turn a stealth program into an aggressive one.
@@ -22,7 +22,7 @@ from pathlib import Path
 from .config import ConfigError
 from .egress import Governor
 
-RUN_FILE = "run.toml"  # inside <project>/.buglight/
+RUN_FILE = "run.toml"  # inside <project>/config/
 
 NOISE_PROFILES = tuple(Governor.PROFILES)  # the governor owns the names
 
@@ -45,8 +45,8 @@ class RunSettings:
 _TYPES = {f.name: f.type for f in fields(RunSettings)}
 
 
-def run_config_path(marker: Path) -> Path:
-    return Path(marker) / RUN_FILE
+def run_config_path(config_dir: Path) -> Path:
+    return Path(config_dir) / RUN_FILE
 
 
 def _coerce(where: str, key: str, value: object) -> object:
