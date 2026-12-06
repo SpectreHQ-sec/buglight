@@ -4,6 +4,9 @@ __pycache__/
 .pytest_cache/
 dist/
 web/node_modules/
+# the UI bundle is generated into here at wheel-build time (hatch_build.py),
+# never committed - see AGENTS.md "Web UI"
+src/buglight/web/
 
 # test/coverage artifacts
 .coverage

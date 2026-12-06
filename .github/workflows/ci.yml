@@ -44,9 +44,30 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: pyproject.toml
+      # The wheel build runs hatch_build.py, which renders the UI with npm; the
+      # bundle is no longer committed, so this job needs Node to produce a wheel.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
       - run: pip install build twine
       - run: python -m build
       - run: twine check dist/*
+      # The UI is generated at build time; prove the wheel actually carries it.
+      - name: Wheel ships the UI bundle
+        run: |
+          python - <<'PY'
+          import glob, zipfile, sys
+          wheel = glob.glob("dist/*.whl")[0]
+          names = zipfile.ZipFile(wheel).namelist()
+          need = ["buglight/web/index.html", "buglight/schema.sql", "buglight/py.typed"]
+          missing = [n for n in need if n not in names]
+          if missing:
+              sys.exit(f"::error::wheel {wheel} missing {missing}")
+          assets = [n for n in names if n.startswith("buglight/web/assets/")]
+          print(f"OK: {wheel} ships the UI ({len(assets)} asset files)")
+          PY
   
   build-ui:
     runs-on: ubuntu-latest
@@ -61,35 +82,7 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci --no-audit --no-fund
+      # Fast, Python-free signal that the UI type-checks and builds. The bundle
+      # is git-ignored and rebuilt into the wheel by hatch_build.py; the package
+      # job proves the wheel actually ships it.
       - run: npm run build
-      # The wheel ships the committed bundle in src/buglight/web/, and no one
-      # reads a 340 KB JS blob in review - so prove it instead: a fresh build
-      # must reproduce the committed bytes exactly. vite's emptyOutDir also wipes
-      # stale orphan bundles, which the diff then flags. Per-file SHA-256 is
-      # printed so a mismatch names the file and both digests, not just "differs".
-      - name: Committed bundle matches a fresh build
-        working-directory: .
-        run: |
-          echo "Fresh build (SHA-256):"
-          find src/buglight/web -type f | sort | xargs sha256sum
-          echo
-          if git diff --quiet -- src/buglight/web; then
-            echo "OK: committed src/buglight/web/ is identical to a fresh build."
-            exit 0
-          fi
-          echo "::error::Committed UI bundle in src/buglight/web/ is out of date. Rebuild and commit it: 'npm --prefix web ci && npm --prefix web run build && git add src/buglight/web'."
-          echo "Committed (HEAD) vs freshly built, SHA-256:"
-          git diff --name-only -- src/buglight/web | while read -r f; do
-            if git cat-file -e "HEAD:$f" 2>/dev/null; then
-              committed=$(git show "HEAD:$f" | sha256sum | cut -d' ' -f1)
-            else
-              committed="<absent at HEAD>"
-            fi
-            if [ -f "$f" ]; then
-              built=$(sha256sum "$f" | cut -d' ' -f1)
-            else
-              built="<not produced by build>"
-            fi
-            printf '  %s\n    committed: %s\n    built:     %s\n' "$f" "$committed" "$built"
-          done
-          exit 1
