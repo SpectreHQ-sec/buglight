@@ -122,8 +122,13 @@ this file is *how* we write it down.
 
 - Vite + React + TypeScript, hand-rolled CSS (no Tailwind), `lucide-react`
   icons. Neutral dark panel style; quiet transitions over flashy ones.
-- Build output goes straight to `src/buglight/web/` and **is committed**:
-  the wheel ships the UI so `pip install` needs no Node.
+- Build output goes to `src/buglight/web/` and is **not committed** - it is
+  git-ignored. `hatch_build.py` (a hatch build hook) runs `npm run build` when
+  the wheel is built and force-includes the result, so the wheel ships the UI
+  and `pip install` of a built wheel needs no Node. Building a wheel (or
+  installing from an sdist) needs Node; editable installs skip the build, so a
+  dev checkout has no bundle until `npm run build` (or `npm run dev`). The
+  reviewed source is `web/`; there is no committed blob to drift from it.
 - CSS gotchas: a kind badge returns `"badge badge-<color>"` (the base class
   is load-bearing), buttons are `.button`/`.button small`.
 
@@ -148,8 +153,9 @@ this file is *how* we write it down.
 - Version is **single-sourced** in `src/buglight/__init__.py`
   (`__version__`, read by hatch) - never edit it in `pyproject.toml`.
 - Build: `python -m build` → wheel + sdist; `twine check dist/*` must pass.
-  The wheel must contain `buglight/schema.sql`, `buglight/py.typed` and
-  `buglight/web/`.
+  Building the wheel needs Node (the hook renders the UI). The wheel must
+  contain `buglight/schema.sql`, `buglight/py.typed` and `buglight/web/`
+  (CI asserts this); the sdist carries `web/` sources, not the built bundle.
 - After touching packaging, verify in a clean venv: `pip install` the wheel,
   then `buglight --version`, `buglight init`, `buglight serve` with the UI
   reachable.
