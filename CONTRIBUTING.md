@@ -70,6 +70,49 @@ beat one large one.
   a GitHub Release and the PyPI publish; the tag must match the version it
   carries. Nothing publishes on merge - the green pull request is the gate.
 
+
+## Commit messages
+
+We use [Conventional Commits](https://www.conventionalcommits.org): a type
+prefix classifies every change, issue or no issue, and keeps the history
+scannable. It also leaves the door open to automated release notes later.
+
+- **Format:** `type: imperative subject`, around 50 characters, no trailing
+  period. Optional scope: `type(scope): ...`. A breaking change is `type!:` or a
+  `BREAKING CHANGE:` footer.
+- **Types:** `feat` (new capability), `fix` (bug fix), `docs`, `refactor` (no
+  behavior change), `perf`, `test`, `build`, `ci`, `chore` (tooling / upkeep).
+- **Body** (blank line, wrap ~72) says *why* and what contract changed - not
+  what the diff already shows. Tests and the behavior they pin go in the same
+  commit.
+- **Link the issue when one exists:** `Closes #N` (or `Fixes #N`) in the pull
+  request description - on squash-merge that is the commit that lands on `main`.
+  No issue? No link; the type prefix still classifies it.
+- Use the same convention for **PR titles** - with squash-merge the PR title
+  becomes the commit on `main` and the source of release notes.
+
+Good:
+
+    feat: add crypto tool for minting JWT/JWE
+    fix: guard an empty scope file
+    docs: add architecture diagrams
+    refactor: fold the web build into the CI workflow
+    chore: bump ruff to 0.8
+
+Not ok:
+
+    added crypto tool.     no: no type, past tense, trailing period
+    crypto                 no: no type, no verb, no context
+    fix: bug               no: which bug?
+    update engine.py       no: no type, names the file not the change
+
+A full message:
+
+    feat: add dns_resolve batch tool for the worker
+
+    One call resolves a candidate host list before probing, so enumeration
+    stops guessing hostnames one request per turn.
+
 ## What is not yours to do
 
 - Branches and pull requests are the normal flow - but `main` itself, tags and any

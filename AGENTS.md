@@ -141,8 +141,11 @@ this file is *how* we write it down.
 
 ## Commits and publishing
 
-- Imperative subject, body says **why** and what contract changed. Tests and
-  the behavior they pin are one commit together.
+- [Conventional Commits](https://www.conventionalcommits.org): `type:`
+  (`feat`/`fix`/`docs`/`refactor`/`chore`/...) + imperative subject; body says
+  **why** and what contract changed. Tests and the behavior they pin are one
+  commit together. Link the issue in the pull request when one exists
+  (`Closes #N`).
 - **Finished work is pushed.** Branch, push, open a pull request into `main` -
   no need to ask. `main` itself is never pushed to directly; the required CI
   checks are the gate. Authenticate with the `gh` CLI (its token lives in the
