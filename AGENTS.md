@@ -163,7 +163,11 @@ this file is *how* we write it down.
   no need to ask. `main` itself is never pushed to directly; the required CI
   checks are the gate. Authenticate with the `gh` CLI (its token lives in the
   keyring, never in the repo or a log).
-- Tags and PyPI stay the human's call: a merge is not a release.
+- Tags and PyPI stay the human's call: a merge is not a release. A release is a
+  tag `vX.Y.Z` (pushing it needs write access, so only maintainers cut one);
+  `.github/workflows/release.yml` checks the tag matches `__version__`, runs the
+  suite, builds, and publishes a GitHub Release with notes grouped by
+  `.github/release.yml`. PyPI publishing is not automated yet.
 
 ## Known traps (already paid for)
 
