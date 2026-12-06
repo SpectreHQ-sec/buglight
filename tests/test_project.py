@@ -3,13 +3,19 @@
 import pytest
 
 from buglight import project as project_mod
+from buglight import runconfig
 
 
 def test_init_creates_the_contract(tmp_path):
     proj = project_mod.init_project("acme", tmp_path)
     assert proj.path == tmp_path / "acme"
     assert proj.blobs_path.is_dir()
+    # every project config file is laid down, even before the panel runs
     assert proj.scope_path.exists()
+    assert proj.config_path.exists()
+    assert proj.run_config_path.exists()
+    # the run template is inert: it parses to the defaults the engine would use
+    assert proj.run_settings() == runconfig.RunSettings()
     # the store materializes on first open
     s = proj.store()
     try:
@@ -19,11 +25,13 @@ def test_init_creates_the_contract(tmp_path):
     assert proj.store_path.exists()
 
 
-def test_init_is_idempotent_and_never_clobbers_scope(tmp_path):
+def test_init_is_idempotent_and_never_clobbers_scope_or_dial(tmp_path):
     proj = project_mod.init_project("acme", tmp_path)
     proj.scope_path.write_text('[[rule]]\nkind = "domain"\nvalue = "keep.me"\n')
+    proj.run_config_path.write_text('noise = "stealth"\n')
     project_mod.init_project("acme", tmp_path)
     assert "keep.me" in proj.scope_path.read_text()
+    assert proj.run_settings().noise == "stealth"  # saved dial survives re-init
 
 
 def test_discover_is_a_directory_scan(tmp_path):

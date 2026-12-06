@@ -127,11 +127,14 @@ def is_project(path: Path) -> bool:
 
 
 def init_project(name: str, root: Path | None = None) -> Project:
-    """Create the project folder with its config and data subfolders and a
-    scope template.
+    """Create the project folder with its config and data subfolders and a full
+    set of config templates: config.toml (access + headers), scope.toml (the
+    consent) and run.toml (the engine dial), each commented at its defaults.
 
     An existing project is returned as-is - init is idempotent, never clobbers
-    an existing scope.toml, config or store."""
+    an existing scope.toml, config, run dial or store."""
+    from . import runconfig
+
     root = Path(root or config_mod.load_workspace().root).expanduser()
     proj = Project(name=name, path=root / name)
     proj.config_dir.mkdir(parents=True, exist_ok=True)
@@ -139,6 +142,7 @@ def init_project(name: str, root: Path | None = None) -> Project:
     if not proj.scope_path.exists():
         proj.scope_path.write_text(SCOPE_TEMPLATE.format(host=f"{name}.test"))
     config_mod.write_template(proj.path)
+    runconfig.write_template(proj.config_dir)
     return proj
 
 

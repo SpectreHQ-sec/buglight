@@ -29,6 +29,27 @@ NOISE_PROFILES = tuple(Governor.PROFILES)  # the governor owns the names
 # a nick, or a failover chain of nicks: what build_llm takes
 _LLM = re.compile(r"[\w.-]+(,[\w.-]+)*")
 
+# Written at init so a fresh project carries every config file. Every dial is
+# commented at its default: a commented file parses to the defaults, and the
+# panel overwrites the whole file the first time it saves. Keep these in step
+# with RunSettings above.
+RUN_TEMPLATE = f"""\
+# config/run.toml - the engine dial. The panel saves it on every change and on
+# start; `buglight run` reads it for any flag not given, and a CLI flag wins. No
+# secrets here - the model is a nick into the global roster. Uncomment a line to
+# override its default; anything left commented keeps the default shown.
+
+# llm = "default"          # [llm.<nick>] from the global roster, or a failover
+#                          # chain "main,backup" tried in order
+# workers = 2              # parallel workers per tour
+# noise = "balanced"       # governor profile: {" | ".join(NOISE_PROFILES)}
+# budget_tokens = 400000   # token ceiling per tour
+# turns = 24               # turn ceiling per intent
+# intent_seconds = 1800.0  # wall-clock seconds per intent; 0 disables
+# patrol_seconds = 600.0   # seconds between planner rounds when nothing changed
+# llm_trace = true         # keep the exchange text in llm_call.trace
+"""
+
 
 @dataclass(frozen=True)
 class RunSettings:
@@ -47,6 +68,16 @@ _TYPES = {f.name: f.type for f in fields(RunSettings)}
 
 def run_config_path(config_dir: Path) -> Path:
     return Path(config_dir) / RUN_FILE
+
+
+def write_template(config_dir: Path) -> Path:
+    """Create run.toml with every dial commented at its default. Never clobbers:
+    an existing file holds the dial the panel saved. No secrets, so 0644."""
+    p = run_config_path(config_dir)
+    if not p.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(RUN_TEMPLATE)
+    return p
 
 
 def _coerce(where: str, key: str, value: object) -> object:
