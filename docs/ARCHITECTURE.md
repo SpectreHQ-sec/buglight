@@ -67,18 +67,18 @@ which accounts the engagement may use. There is no inheritance between projects.
 
 ```mermaid
 flowchart TB
-  G["~/.config/buglight/config.toml - mode 0600<br/>&lbrack;workspace&rbrack; root, roster &lbrack;llm.*&rbrack;,<br/>accounts: &lbrack;identity.*&rbrack; &lbrack;mailbox.*&rbrack; &lbrack;oast.*&rbrack; - all secrets"]
+  G["~/.config/buglight/config.toml - mode 0600<br/>#91;workspace#93; root, roster #91;llm.*#93;,<br/>accounts: #91;identity.*#93; #91;mailbox.*#93; #91;oast.*#93; - all secrets"]
 
   subgraph PROJ["project folder - one per engagement"]
     direction TB
-    C["config/config.toml - no secrets<br/>&lbrack;access&rbrack;: identities, mailboxes, oast (by nick)<br/>egress headers"]
+    C["config/config.toml - no secrets<br/>#91;access#93;: identities, mailboxes, oast (by nick)<br/>egress headers"]
     R["config/run.toml<br/>engine dials: planner, worker, tool_filter,<br/>workers, noise, budgets, turns, seconds, trace"]
     S["config/scope.toml<br/>the consent: in / out of scope"]
     DB[("data/db.sqlite<br/>the store")]
     BLOB["data/blobs/<br/>request and response bodies"]
   end
 
-  G -->|projects live here - accounts picked by nick in &lbrack;access&rbrack;| PROJ
+  G -->|"projects live here; accounts picked by nick in #91;access#93;"| PROJ
 ```
 
 - **Secrets** (API keys, identity and mailbox passwords, OAST tokens) live only
