@@ -160,6 +160,7 @@ def cmd_init(args: argparse.Namespace) -> int:
     print(f"project: {proj.path}")
     print(f"store:   {proj.store_path}")
     print(f"scope:   {proj.scope_path}  (edit this - it is the consent)")
+    print(f"run:     {proj.run_config_path}  (engine dial - defaults, all optional)")
     print(f"config:  {proj.config_path}  (access lists + egress headers - no secrets)")
     print(f"global:  {glob}  (workspace, models, accounts - secrets)")
     return 0
