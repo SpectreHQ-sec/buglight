@@ -1,33 +1,45 @@
-"""Config is split by owner: what is yours, and what is the engagement's.
+"""Config is split by owner: the accounts are yours, the access is the project's.
 
-``~/.config/buglight/config.toml`` (global) holds the two things that are
-*yours* and shared across every engagement: ``[workspace]`` (where projects
-live - the one thing that cannot sit inside a project, because it is how
-projects are found) and the model roster ``[llm.*]`` (provider, model,
-base_url, api_key). A key is pasted once, not per program.
+``~/.config/buglight/config.toml`` (global) holds every definition and every
+secret, shared across engagements: ``[workspace]`` (where projects live - the
+one thing that cannot sit inside a project, because it is how projects are
+found), the model roster ``[llm.*]`` (provider, model, base_url, api_key), the
+identities ``[identity.*]`` (with passwords), the mailboxes ``[mailbox.*]``
+(IMAP, with passwords) and the OAST servers ``[oast.*]`` (with tokens). A
+credential is pasted once, not per program.
 
-Everything an engagement *reaches out with* lives in its own
-``<project>/config/config.toml``: identities, mailboxes, OAST servers, the
-headers a program demands on the wire, the tool filter. Nothing is inherited
-between projects - two programs never share an account or a header by accident,
-because there is no shared project layer.
+A project does not hold credentials. Its ``<project>/config/config.toml`` only
+*references* what the engagement may use, by nick, in an ``[access]`` section:
+``identities``, ``mailboxes`` and ``oast`` are lists of names into the global
+roster. Plus two things that are the project's own and carry no secret:
+``[egress.headers]`` (researcher identification on the wire) and
+``[tool_filter]`` (which names a global ``[llm.<nick>]``).
 
-The two files refuse each other's sections, loudly, naming where the section
-belongs: an ``[llm.*]`` left in a project file would send with no model
-configured; an ``[identity]`` left in the global file would leak one program's
-account into another. Silence either way is the one thing we never do.
+Access is **deny-by-default**: a kind the ``[access]`` section does not list is
+a kind the project may not use, the same way scope refuses anything it does not
+include. The effective config a tool sees is the *intersection* of the global
+definitions with the project's access-lists, so a reference to an account the
+project may not use (or that is undefined) is simply absent, and the tool's
+existing "no such identity/mailbox" refusal fires. The gate is enforced, not
+decorative. (OAST keeps its zero-setup public default: an empty ``oast`` list
+still reaches public ``oast.pro``, which carries no credential - the access
+list gates your own token-bearing servers.)
 
-The store holds fingerprints, never values. ``buglight init`` writes the
-project config 0600 with every section commented out, and scaffolds the global
-file the same way; both hold secrets (identity passwords, API keys) and stay
+The two files refuse each other's sections, loudly, naming where a section
+belongs: an ``[identity]`` (or any account) in the global file is right; in a
+project file it is an error (the project references, never defines). An
+``[access]`` in the global file is an error (there is nothing project-specific
+to scope there).
+
+``buglight init`` writes the project config 0600 with every section commented
+out, and scaffolds the global file the same way; both hold secrets and stay
 0600.
 
-On-disk layout of a project (no hidden folder - the files a human edits are in
-plain sight)::
+On-disk layout of a project (no hidden folder)::
 
     <project>/
       config/
-        config.toml    # this file: the engagement's reach
+        config.toml    # [access] lists + [egress.headers] + [tool_filter]
         scope.toml     # the consent
         run.toml       # the engine dial
       data/
@@ -38,58 +50,48 @@ plain sight)::
 Global shape (``~/.config/buglight/config.toml``)::
 
     [workspace]
-    root = "~/bugbounty"            # projects are folders under here
+    root = "~/bugbounty"
 
     [llm.default]
-    provider = "openai"             # anything the engine speaks
+    provider = "openai"
     model = "gpt-5"
     base_url = "https://api.openai.com/v1"
     api_key = "..."                 # secret: this file, 0600
 
-    [llm.local]                     # a local model on any OpenAI-compatible API
-    model = "qwen3:8b"
-    base_url = "http://127.0.0.1:11434/v1"
-    api_key = ""                    # local servers rarely check it
-
-Project shape (``<project>/config/config.toml``)::
-
     [identity.acme-user-a]
     kind = "bearer"                 # bearer | basic | cookie | api | form
-    password = "..."                # secret: this file only
+    password = "..."                # secret: this file, 0600
     email = "acme-a@buglight.test"  # where this identity's mail arrives
-    mailbox = "default"             # which [mailbox.<nick>] reads it
+    mailbox = "acme-imap"           # which [mailbox.<nick>] reads it
 
-    [identity.acme-user-b]
-    kind = "form"                   # form: the workbench logs in itself
-    url = "https://app.acme.test/login"
-    user_field = "email"            # defaults: username / password
-    pass_field = "password"
-    login = "bob@buglight.test"
-    password = "..."                # secret: this file only
+    [mailbox.acme-imap]
+    host = "imap.buglight.test"
+    user = "acme-a@buglight.test"
+    password = "..."                # secret: this file, 0600
+    folder = "INBOX"                # ssl defaults to true
 
-    [oast.default]                  # interactsh server for out-of-band events
+    [oast.default]
     url = "https://oast.pro"        # empty/missing: the public default
     token = ""                      # only for own servers that ask for it
 
-    [mailbox.default]               # IMAP account behind the identities' mail
-    host = "imap.buglight.test"
-    port = 993
-    user = "acme-a@buglight.test"
-    password = "..."                # secret: this file only
-    folder = "INBOX"                # ssl defaults to true
+Project shape (``<project>/config/config.toml``)::
 
-    [egress.headers]                # optional: ride on EVERY request sent
-    User-Agent = "hackerone/yourname"  # researcher identification some
-                                       # programs expect on the wire
+    [access]                        # what THIS engagement may use, by nick
+    identities = ["acme-user-a"]    # into the global [identity.*]
+    mailboxes = ["acme-imap"]       # into the global [mailbox.*]
+    oast = ["default"]              # into the global [oast.*]
 
-    [tool_filter]                   # optional: a local model cuts noise out of
-    llm = "local"                   # target-sourced tool output at birth; the
-    min_chars = 1500                # nick names an [llm.<nick>] in the global file
+    [egress.headers]                # optional: rides on EVERY request sent
+    User-Agent = "hackerone/yourname"
+
+    [tool_filter]                   # optional: a local model cuts tool-output noise
+    llm = "local"                   # an [llm.<nick>] from the global roster
+    min_chars = 1500
 
 The global path can be overridden with $BUGLIGHT_CONFIG (used by tests and by
 anyone keeping config elsewhere). A missing file, global or project, is not an
-error: the defaults are usable and a project without config simply has no
-identities, no mailboxes and no extra headers.
+error: a project with no ``[access]`` simply may use nothing, and a missing
+global file leaves every roster empty.
 """
 
 from __future__ import annotations
@@ -137,7 +139,7 @@ class ToolFilterConfig:
 @dataclass(frozen=True)
 class MailboxProfile:
     """One IMAP account behind one or more identities' mail. The password
-    is this file only - the agent names the identity and never sees it."""
+    is the global file only - the agent names the identity and never sees it."""
 
     nick: str
     host: str = ""
@@ -170,24 +172,42 @@ class OASTProfile:
 
 @dataclass(frozen=True)
 class Workspace:
-    """The global file's whole content: where projects live, and the model
-    roster shared by every engagement (with its API keys)."""
+    """The global file's whole content: where projects live, and every account
+    and key the engagements draw on (the roster, identities, mailboxes, OAST)."""
 
     path: Path
     root: Path
     llm: dict[str, LLMProfile] = field(default_factory=dict)
+    identities: dict[str, Identity] = field(default_factory=dict)
+    mailboxes: dict[str, MailboxProfile] = field(default_factory=dict)
+    oast: dict[str, OASTProfile] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class ProjectAccess:
+    """One project file as written: not credentials, but references to the
+    global ones (by nick) plus the project's own non-secret settings. ``path``
+    is the file it was read from, named in every error about it."""
+
+    path: Path
+    identities: frozenset[str] = field(default_factory=frozenset)
+    mailboxes: frozenset[str] = field(default_factory=frozenset)
+    oast: frozenset[str] = field(default_factory=frozenset)
+    egress_headers: dict[str, str] = field(default_factory=dict)
+    tool_filter: ToolFilterConfig | None = None
 
 
 @dataclass(frozen=True)
 class Config:
-    """One project's outward reach. ``path`` is the file it was read from
-    (``<project>/config/config.toml``), named in every error about it. The
-    model roster is not here - it is global (see ``Workspace.llm``)."""
+    """One project's *effective* reach: the global accounts, intersected with
+    what this project's [access] lists allow. This is what the tools consume;
+    an account the project may not use is simply absent. ``path`` is the
+    project config file, named in errors about it."""
 
     path: Path
     identities: dict[str, Identity] = field(default_factory=dict)
-    oast: dict[str, OASTProfile] = field(default_factory=dict)
     mailboxes: dict[str, MailboxProfile] = field(default_factory=dict)
+    oast: dict[str, OASTProfile] = field(default_factory=dict)
     # headers every egress request carries, whatever the model asks for:
     # researcher identification some programs want (or demand) on the wire
     egress_headers: dict[str, str] = field(default_factory=dict)
@@ -198,18 +218,15 @@ class Config:
 CONFIG_DIR = "config"  # the project's visible config folder
 CONFIG_FILE = "config.toml"  # inside <project>/config/
 
-# the sections a project owns (refused in the global file)
-PROJECT_SECTIONS = ("identity", "oast", "mailbox", "egress", "tool_filter")
 # the sections the global file owns (refused in a project file)
-GLOBAL_SECTIONS = ("workspace", "llm")
+GLOBAL_SECTIONS = ("workspace", "llm", "identity", "mailbox", "oast")
+# the sections a project owns (refused in the global file)
+PROJECT_SECTIONS = ("access", "egress", "tool_filter")
 
 GLOBAL_TEMPLATE = """\
-# ~/.config/buglight/config.toml - shared across every engagement.
-#
-# This file holds the two things that are YOURS, not an engagement's: where
-# projects live, and the model roster (with API keys). A project's own
-# config.toml holds its identities, mailboxes and headers. This file is
-# created 0600 - keep it that way, it holds keys.
+# ~/.config/buglight/config.toml - every account and key, shared across
+# engagements. A project references these by nick in its [access]; it never
+# holds a credential of its own. This file is created 0600 - keep it that way.
 
 [workspace]
 root = "~/bugbounty"                # projects are folders under here
@@ -223,40 +240,44 @@ root = "~/bugbounty"                # projects are folders under here
 # [llm.local]                       # a local model, any OpenAI-compatible API
 # model = "qwen3:8b"
 # base_url = "http://127.0.0.1:11434/v1"
-"""
 
-PROJECT_TEMPLATE = """\
-# config/config.toml - how THIS engagement reaches out. Secrets live here.
-#
-# Models live in the global ~/.config/buglight/config.toml, not here. Every
-# section below is optional; uncomment what the program needs. This file is
-# created 0600 - keep it that way.
-
-# [egress.headers]                  # rides on EVERY request sent
-# User-Agent = "hackerone/yourname" # researcher identification the program asks for
-
-# [identity.user-a]                 # the agent names it, never sees the secret
+# [identity.acme-user-a]            # the agent names it, never sees the secret
 # kind = "bearer"                   # bearer | basic | cookie | api | form
 # password = "..."
-# email = "user-a@example.test"     # where this identity's mail arrives
-# mailbox = "default"               # which [mailbox.<nick>] reads it
+# email = "acme-a@example.test"     # where this identity's mail arrives
+# mailbox = "acme-imap"             # which [mailbox.<nick>] reads it
 
-# [tool_filter]                     # a local model cuts noise from tool output
-# llm = "local"                     # an [llm.<nick>] from the GLOBAL config
-# min_chars = 1500
-
-# [mailbox.default]                 # IMAP behind the identities' mail
+# [mailbox.acme-imap]               # IMAP behind the identities' mail
 # host = "imap.example.test"
-# user = "user-a@example.test"
+# user = "acme-a@example.test"
 # password = "..."
 
 # [oast.default]                    # interactsh; missing = public oast.pro
 # url = "https://oast.pro"
+# token = ""                        # only for own servers that ask for it
+"""
+
+PROJECT_TEMPLATE = """\
+# config/config.toml - what THIS engagement may use. No credentials here: the
+# accounts live in the global ~/.config/buglight/config.toml, and this file
+# only references them by nick. Nothing listed = nothing usable (deny-by-default).
+
+# [access]                          # which global accounts this project may use
+# identities = ["acme-user-a"]      # names into the global [identity.*]
+# mailboxes = ["acme-imap"]         # names into the global [mailbox.*]
+# oast = ["default"]                # names into the global [oast.*]
+
+# [egress.headers]                  # rides on EVERY request sent (not a secret)
+# User-Agent = "hackerone/yourname" # researcher identification the program asks for
+
+# [tool_filter]                     # a local model cuts noise from tool output
+# llm = "local"                     # an [llm.<nick>] from the GLOBAL roster
+# min_chars = 1500
 """
 
 
 def config_path() -> Path:
-    """The global file: workspace and the model roster."""
+    """The global file: workspace, the model roster and every account."""
     env = os.environ.get("BUGLIGHT_CONFIG")
     if env:
         return Path(env).expanduser()
@@ -270,9 +291,8 @@ def project_config_path(project_root: Path) -> Path:
 
 def _parse_llm(doc: dict) -> dict[str, LLMProfile]:
     known = {"provider", "model", "api_key", "base_url"}
-    out: dict[str, LLMProfile] = {}
-    for nick, raw in doc.get("llm", {}).items():
-        out[nick] = LLMProfile(
+    return {
+        nick: LLMProfile(
             nick=nick,
             provider=str(raw.get("provider", "")),
             model=str(raw.get("model", "")),
@@ -280,13 +300,56 @@ def _parse_llm(doc: dict) -> dict[str, LLMProfile]:
             base_url=str(raw.get("base_url", "")),
             data={k: v for k, v in raw.items() if k not in known},
         )
-    return out
+        for nick, raw in doc.get("llm", {}).items()
+    }
+
+
+def _parse_identities(doc: dict) -> dict[str, Identity]:
+    known = {"kind", "login", "password", "email", "mailbox"}
+    return {
+        nick: Identity(
+            nick=nick,
+            kind=str(raw.get("kind", "form")),
+            login=str(raw.get("login", "")),
+            password=str(raw.get("password", "")),
+            email=str(raw.get("email", "")),
+            mailbox=str(raw.get("mailbox", "")),
+            data={k: v for k, v in raw.items() if k not in known},
+        )
+        for nick, raw in doc.get("identity", {}).items()
+    }
+
+
+def _parse_mailboxes(doc: dict) -> dict[str, MailboxProfile]:
+    return {
+        nick: MailboxProfile(
+            nick=nick,
+            host=str(raw.get("host", "")),
+            port=int(raw.get("port", 993)),
+            user=str(raw.get("user", "")),
+            password=str(raw.get("password", "")),
+            folder=str(raw.get("folder", "INBOX")),
+            ssl=bool(raw.get("ssl", True)),
+        )
+        for nick, raw in doc.get("mailbox", {}).items()
+    }
+
+
+def _parse_oast(doc: dict) -> dict[str, OASTProfile]:
+    return {
+        nick: OASTProfile(
+            nick=nick,
+            url=str(raw.get("url", "")),
+            token=str(raw.get("token", "")),
+        )
+        for nick, raw in doc.get("oast", {}).items()
+    }
 
 
 def load_workspace(path: Path | None = None) -> Workspace:
-    """Read the global file: the workspace root and the model roster. Missing →
+    """Read the global file: the workspace root and every account. Missing →
     defaults. A project section here is an error naming where it belongs:
-    honoring it silently would leak one program's accounts into another."""
+    there is nothing project-specific to scope in the shared file."""
     p = path or config_path()
     if not p.exists():
         return Workspace(path=p, root=Path(DEFAULT_WORKSPACE).expanduser())
@@ -295,15 +358,18 @@ def load_workspace(path: Path | None = None) -> Workspace:
     if stray:
         names = ", ".join(f"[{s}]" for s in stray)
         raise ConfigError(
-            f"{p}: {names} belong to a project, not the global config - move "
-            f"them into <project>/{CONFIG_DIR}/{CONFIG_FILE} of each engagement "
-            "that uses them; the global file keeps [workspace] and [llm.*]"
+            f"{p}: {names} belong to a project, not the global config - they "
+            f"live in <project>/{CONFIG_DIR}/{CONFIG_FILE}; the global file keeps "
+            "[workspace], [llm.*] and the accounts ([identity]/[mailbox]/[oast])"
         )
     ws = doc.get("workspace", {})
     return Workspace(
         path=p,
         root=Path(str(ws.get("root", DEFAULT_WORKSPACE))).expanduser(),
         llm=_parse_llm(doc),
+        identities=_parse_identities(doc),
+        mailboxes=_parse_mailboxes(doc),
+        oast=_parse_oast(doc),
     )
 
 
@@ -325,58 +391,39 @@ def write_template(project_root: Path) -> Path:
 
 def write_global_template(path: Path | None = None) -> Path:
     """Create the global config, commented out and 0600 - so the operator sees
-    where the workspace root and the model keys go."""
+    where the workspace root, model keys and accounts go."""
     return _write_private(path or config_path(), GLOBAL_TEMPLATE)
 
 
-def load(path: Path) -> Config:
-    """Read one project's config. Missing file → empty (no identities, no
-    mailboxes, no headers); malformed file → error (a typo in a secret-bearing
-    file should never be papered over)."""
+def _str_list(table: dict, key: str, p: Path) -> frozenset[str]:
+    val = table.get(key, [])
+    if not isinstance(val, list) or not all(isinstance(x, str) for x in val):
+        raise ConfigError(f"{p}: access.{key} must be a list of nicks")
+    return frozenset(val)
+
+
+def load(path: Path) -> ProjectAccess:
+    """Read one project's config: its access-lists and its own non-secret
+    settings. Missing file → empty access (the project may use nothing);
+    malformed file → error. A credential section here is an error naming the
+    global file - the project references accounts, it never defines them."""
     p = Path(path)
     if not p.exists():
-        return Config(path=p)
+        return ProjectAccess(path=p)
 
     doc = _parse(p)
     for section in GLOBAL_SECTIONS:
         if section in doc:
             raise ConfigError(
-                f"{p}: [{section}] is global - the workspace root and the model "
-                f"roster live in {config_path()}, shared by every project"
+                f"{p}: [{section}] is global - the workspace, the model roster "
+                f"and the accounts live in {config_path()}; a project only "
+                "references them by nick in [access]"
             )
 
-    identities: dict[str, Identity] = {}
-    for nick, raw in doc.get("identity", {}).items():
-        known = {"kind", "login", "password", "email", "mailbox"}
-        identities[nick] = Identity(
-            nick=nick,
-            kind=str(raw.get("kind", "form")),
-            login=str(raw.get("login", "")),
-            password=str(raw.get("password", "")),
-            email=str(raw.get("email", "")),
-            mailbox=str(raw.get("mailbox", "")),
-            data={k: v for k, v in raw.items() if k not in known},
-        )
-
-    oast: dict[str, OASTProfile] = {}
-    for nick, raw in doc.get("oast", {}).items():
-        oast[nick] = OASTProfile(
-            nick=nick,
-            url=str(raw.get("url", "")),
-            token=str(raw.get("token", "")),
-        )
-
-    mailboxes: dict[str, MailboxProfile] = {}
-    for nick, raw in doc.get("mailbox", {}).items():
-        mailboxes[nick] = MailboxProfile(
-            nick=nick,
-            host=str(raw.get("host", "")),
-            port=int(raw.get("port", 993)),
-            user=str(raw.get("user", "")),
-            password=str(raw.get("password", "")),
-            folder=str(raw.get("folder", "INBOX")),
-            ssl=bool(raw.get("ssl", True)),
-        )
+    access = doc.get("access", {})
+    identities = _str_list(access, "identities", p)
+    mailboxes = _str_list(access, "mailboxes", p)
+    oast = _str_list(access, "oast", p)
 
     # [egress.headers] rides on every request the workbench sends. Name
     # and value are both strings - a table here is a typo, not a header
@@ -401,11 +448,27 @@ def load(path: Path) -> Config:
             min_chars=int(raw.get("min_chars", 1500)),
         )
 
-    return Config(
+    return ProjectAccess(
         path=p,
         identities=identities,
-        oast=oast,
         mailboxes=mailboxes,
+        oast=oast,
         egress_headers=egress_headers,
         tool_filter=tool_filter,
+    )
+
+
+def resolve(access: ProjectAccess, ws: Workspace) -> Config:
+    """The effective config a tool sees: the global accounts restricted to what
+    this project's [access] allows. A listed nick that is undefined globally is
+    simply dropped - the use is refused later, the same as an unknown nick."""
+    return Config(
+        path=access.path,
+        identities={
+            n: ws.identities[n] for n in access.identities if n in ws.identities
+        },
+        mailboxes={n: ws.mailboxes[n] for n in access.mailboxes if n in ws.mailboxes},
+        oast={n: ws.oast[n] for n in access.oast if n in ws.oast},
+        egress_headers=access.egress_headers,
+        tool_filter=access.tool_filter,
     )

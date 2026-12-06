@@ -299,7 +299,6 @@ def test_engine_unknown_profile_is_400(client, monkeypatch):
 
 
 def test_engine_lifecycle(client, monkeypatch):
-    from buglight import config as config_mod
     from buglight.llm import Reply
 
     class FakeLLM:
@@ -312,21 +311,6 @@ def test_engine_lifecycle(client, monkeypatch):
         def close(self):
             pass
 
-    monkeypatch.setattr(
-        config_mod,
-        "load",
-        lambda *a, **k: type(
-            "C",
-            (),
-            {
-                "llm": {"default": object()},
-                "identities": {},
-                "egress_headers": {},
-                "tool_filter": None,
-                "oast": {},
-            },
-        )(),
-    )
     monkeypatch.setattr("buglight.llm.LLMClient", FakeLLM)
 
     # "cheap" is a model from the global roster (set up in the app fixture)

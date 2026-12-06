@@ -156,12 +156,18 @@ def test_no_config_value_reaches_the_agent(store, monkeypatch):
 
 
 def test_without_a_config_the_tool_reads_the_stores_own(tmp_path, monkeypatch):
-    """A tool knows only its store; the project's config sits next to it."""
+    """A tool knows only its store; the project's access sits next to it, the
+    accounts in the global file."""
+    g = tmp_path / "global.toml"
+    g.write_text(
+        "[identity.acme-a]\nemail = 'acme-a@buglight.test'\nmailbox = 'imap'\n\n"
+        "[mailbox.imap]\nhost = 'imap.x'\n"
+    )
+    monkeypatch.setenv("BUGLIGHT_CONFIG", str(g))
     (tmp_path / "config").mkdir()
     (tmp_path / "data").mkdir()
     (tmp_path / "config" / "config.toml").write_text(
-        "[identity.acme-a]\nemail = 'acme-a@buglight.test'\nmailbox = 'imap'\n\n"
-        "[mailbox.imap]\nhost = 'imap.x'\n"
+        "[access]\nidentities = ['acme-a']\nmailboxes = ['imap']\n"
     )
     monkeypatch.setattr(mail_mod, "fetch_messages", lambda *a, **k: fake_messages())
     with Store(tmp_path / "data" / "db.sqlite") as s:

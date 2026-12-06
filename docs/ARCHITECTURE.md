@@ -60,32 +60,34 @@ Key ideas:
 
 ## 2. Where configuration lives
 
-Config is split by owner. The global file holds what is yours, shared by every
-engagement - the workspace root and the model roster. The project folder holds
-what the engagement reaches out with. There is no inheritance between projects.
+Config is split by owner. The global file holds every definition and secret,
+shared by every engagement - the workspace root, the model roster and the
+accounts. The project folder holds no credential: it only references, by nick,
+which accounts the engagement may use. There is no inheritance between projects.
 
 ```mermaid
 flowchart TB
-  G["~/.config/buglight/config.toml - mode 0600<br/>[workspace] root + model roster [llm.*] with API keys"]
+  G["~/.config/buglight/config.toml - mode 0600<br/>[workspace] root, roster [llm.*],<br/>accounts: [identity.*] [mailbox.*] [oast.*] - all secrets"]
 
   subgraph PROJ["project folder - one per engagement"]
     direction TB
-    C["config/config.toml - mode 0600<br/>identities, OAST, mailbox,<br/>egress headers, tool_filter"]
+    C["config/config.toml - no secrets<br/>[access]: identities, mailboxes, oast (by nick)<br/>egress headers, tool_filter"]
     R["config/run.toml<br/>engine dials: llm, workers, noise,<br/>budget_tokens, turns, seconds, trace"]
     S["config/scope.toml<br/>the consent: in / out of scope"]
     DB[("data/db.sqlite<br/>the store")]
     BLOB["data/blobs/<br/>request and response bodies"]
   end
 
-  G -->|names where projects live, and the models they pick by nick| PROJ
+  G -->|projects live here; accounts picked by nick in [access]| PROJ
 ```
 
-- **Secrets** (API keys, identity credentials) live only in the config files at
-  mode `0600` - API keys in the global roster, identity credentials in the
-  project config. Never in the store, never in the repo. The store keeps
-  fingerprints, never values.
-- **`[llm.*]`** is global: a model roster pasted once, picked per project by
-  nick (an `[llm.*]` in a project file is refused).
+- **Secrets** (API keys, identity and mailbox passwords, OAST tokens) live only
+  in the global file at mode `0600`. Never in a project file, never in the
+  store, never in the repo. The store keeps fingerprints, never values.
+- **`[access]`** is deny-by-default: a project may use only the identities,
+  mailboxes and OAST servers it lists by nick. The effective config is the
+  intersection of the global accounts with that list, so an un-listed account
+  is refused by the tool's normal "no such identity" path.
 - **`run.toml`** is the engine dial and persists per project, so the UI shows
   your last settings on reload.
 - **`scope.toml`** is the consent boundary the egress enforces.

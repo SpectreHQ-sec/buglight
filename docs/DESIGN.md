@@ -7,9 +7,9 @@ this repository - modules, schema, engine loop, tool surface.
 ## 1. Shape on disk
 
 ```
-~/.config/buglight/config.toml        global: [workspace] root + model roster [llm.*] (0600)
+~/.config/buglight/config.toml        global: [workspace], roster [llm.*], accounts (0600)
 ~/bugbounty/<name>/                   one project = one folder
-  config/config.toml                  identities, mailboxes, OAST, headers (0600)
+  config/config.toml                  [access] lists + egress headers (no secrets)
   config/scope.toml                   what may be touched; the consent
   config/run.toml                     engine dial: model nick, workers, noise, budgets
   data/db.sqlite                      the whole store (this schema)
@@ -26,19 +26,25 @@ A folder is a project once it has a `config/config.toml` or a `data/db.sqlite`.
 `buglight init` creates both subfolders; discovery is a directory scan, not a
 registry table. Copy the folder to move the engagement, delete it to forget it.
 
-Config is split by owner. The global file holds what is *yours*, shared by every
-engagement: `[workspace]` (the project root - the one thing that cannot live in
-a project, since it is how projects are found) and the model roster `[llm.<nick>]`
-(provider, model, base_url, api_key - a local model included), pasted once, not
-per program. The project's own `config/config.toml` holds what the *engagement*
-reaches out with: `[identity.<nick>]`, `[mailbox.<nick>]`, `[oast.<nick>]`,
-`[egress.headers]` and `[tool_filter]`. No inheritance between projects: two
-programs never share an account or a wire header by accident. Each file refuses
-the other's sections, naming where they belong - an `[llm.*]` in a project file
-or an `[identity]` in the global file is an error, never a silent fallback or
-drop. Both files hold secrets (identity passwords, API keys) and stay 0600; the
-store holds fingerprints, never values. A tool holding only a store finds the
-project config from it (`store.path.parent.parent / config`).
+Config is split by owner. The global file holds every definition and secret,
+shared by every engagement: `[workspace]` (the project root - the one thing that
+cannot live in a project, since it is how projects are found), the model roster
+`[llm.<nick>]` (provider, model, base_url, api_key), and the accounts -
+`[identity.<nick>]` (passwords), `[mailbox.<nick>]` (IMAP, passwords) and
+`[oast.<nick>]` (tokens). A credential is pasted once, not per program. The
+project's own `config/config.toml` holds *no credential*: an `[access]` section
+lists, by nick, what this engagement may use (`identities`, `mailboxes`, `oast`),
+plus `[egress.headers]` (not a secret) and `[tool_filter]` (names a global
+`[llm.<nick>]`). Access is deny-by-default - a kind `[access]` does not list is a
+kind the project may not use - and the effective config a tool sees is the
+*intersection* of the global accounts with the access-lists, so a reference to
+an account the project may not use is simply absent and the tool's existing "no
+such identity" refusal fires. Each file refuses the other's sections, naming
+where they belong: an `[identity]` (or any account) in a project file, or an
+`[access]` in the global file, is an error. The global file holds the secrets
+and stays 0600; the store holds fingerprints, never values. A tool holding only
+a store finds the project config from it (`store.path.parent.parent / config`),
+then resolves it against the global accounts.
 
 `run.toml` is the engine dial - model nick (or failover chain), workers, noise
 profile, token/turn/second budgets, patrol, trace. The engine panel saves it on

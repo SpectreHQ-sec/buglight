@@ -84,18 +84,25 @@ def test_a_dead_server_does_not_stop_the_round(ws):
 
 
 def test_pool_follows_each_projects_own_servers(tmp_path):
-    """[oast.*] is per project: same servers share a pool (sessions inside are
-    keyed by store), different servers never do; nothing set = public."""
+    """[oast.*] is defined globally; a project lists which it may use. Two
+    projects allowing the same server share a pool (sessions inside are keyed by
+    store); an empty access list falls back to the public default."""
     from buglight import config as config_mod
     from buglight.oast import DEFAULT_OAST_URL, pool_for
 
-    a = tmp_path / "a.toml"
-    a.write_text("[oast.own]\nurl = 'https://oast.acme.test'\ntoken = 't'\n")
-    b = tmp_path / "b.toml"
-    b.write_text(a.read_text())
-    pa, pb = pool_for(config_mod.load(a)), pool_for(config_mod.load(b))
+    g = tmp_path / "global.toml"
+    g.write_text("[oast.own]\nurl = 'https://oast.acme.test'\ntoken = 't'\n")
+    ws = config_mod.load_workspace(g)
+
+    def cfg_for(name, oast):
+        return config_mod.resolve(
+            config_mod.ProjectAccess(path=tmp_path / name, oast=frozenset(oast)), ws
+        )
+
+    pa = pool_for(cfg_for("a", ["own"]))
+    pb = pool_for(cfg_for("b", ["own"]))
     assert pa is pb and set(pa.servers) == {"own"}
-    public = pool_for(config_mod.load(tmp_path / "none.toml"))
+    public = pool_for(cfg_for("c", []))  # nothing allowed -> public default
     assert public is not pa
     assert public.servers["default"].url == DEFAULT_OAST_URL
 

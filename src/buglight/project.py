@@ -84,9 +84,12 @@ class Project:
         return config_mod.project_config_path(self.path)
 
     def config(self) -> config_mod.Config:
-        """Read fresh on every call: an edit to the file applies to the next
-        engine start without restarting serve."""
-        return config_mod.load(self.config_path)
+        """The project's effective config: its [access] lists resolved against
+        the global accounts. Read fresh on every call - an edit to either file
+        applies to the next engine start without restarting serve."""
+        return config_mod.resolve(
+            config_mod.load(self.config_path), config_mod.load_workspace()
+        )
 
     @property
     def run_config_path(self) -> Path:

@@ -630,10 +630,13 @@ def _config(ctx: WriteContext):
 
     if ctx.config is not None:
         return ctx.config
-    # the store is <project>/data/db.sqlite; the config is <project>/config/
+    # the store is <project>/data/db.sqlite; the config is <project>/config/.
+    # The effective config is the project's [access] resolved against the
+    # global accounts, so an account the project may not use is simply absent.
     project_root = ctx.store.path.parent.parent
     try:
-        return config_mod.load(config_mod.project_config_path(project_root))
+        access = config_mod.load(config_mod.project_config_path(project_root))
+        return config_mod.resolve(access, config_mod.load_workspace())
     except ValueError as exc:
         raise ToolRefused(f"project config unreadable: {exc}") from exc
 

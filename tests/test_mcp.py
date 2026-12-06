@@ -208,9 +208,9 @@ def test_send_names_an_unknown_identity_as_a_refusal(server, tmp_path, monkeypat
 def test_mailbox_tools_live_on_the_server(server, tmp_path, monkeypatch):
     from buglight import mail as mail_mod
 
-    # the project's own config, found next to its store - no global layer
-    cfgp = tmp_path / "ws" / "demo" / "config" / "config.toml"
-    cfgp.write_text(
+    # accounts live in the global file; the project only lists what it may use
+    g = tmp_path / "global.toml"
+    g.write_text(
         "[identity.acme-a]\n"
         "kind = 'form'\n"
         "email = 'acme-a@buglight.test'\n"
@@ -219,6 +219,9 @@ def test_mailbox_tools_live_on_the_server(server, tmp_path, monkeypatch):
         "host = 'imap.x'\n"
         "password = 'hunter2'\n"
     )
+    monkeypatch.setenv("BUGLIGHT_CONFIG", str(g))
+    cfgp = tmp_path / "ws" / "demo" / "config" / "config.toml"
+    cfgp.write_text("[access]\nidentities = ['acme-a']\nmailboxes = ['imap']\n")
     monkeypatch.setattr(
         mail_mod,
         "fetch_messages",

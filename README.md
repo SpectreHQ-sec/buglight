@@ -95,65 +95,58 @@ with its links and one-time codes. Attach a harness:
 ## Config
 
 Two files, split by owner. The global `~/.config/buglight/config.toml` (override
-with `$BUGLIGHT_CONFIG`, created 0600 by `buglight init`) holds what is *yours*,
-shared by every engagement: the workspace root and the model roster with its API
-keys. Paste a key once, not per program.
+with `$BUGLIGHT_CONFIG`, created 0600 by `buglight init`) holds every definition
+and secret, shared by every engagement: the workspace root, the model roster,
+and the accounts (identities, mailboxes, OAST). Paste a credential once, not per
+program.
 
 ```toml
 [workspace]
 root = "~/bugbounty"
 
-[llm.default]                 # the model the planner and workers run on
+[llm.default]                  # the model the planner and workers run on
 provider = "openai"
 model = "..."
 base_url = "https://api.openai.com/v1"
-api_key = "..."               # secret: this file, 0600
+api_key = "..."                # secret
 
-[llm.local]                   # a local model on any OpenAI-compatible API
-model = "qwen3:8b"
-base_url = "http://127.0.0.1:11434/v1"
+[identity.acme-user-a]         # the agent names it, never sees the value
+kind = "bearer"                # bearer | basic | cookie | api | form
+password = "..."               # secret
+email = "acme-a@buglight.test" # where this identity's mail arrives
+mailbox = "acme-imap"          # which [mailbox.<nick>] reads it
+
+[mailbox.acme-imap]            # IMAP behind the identities' mail
+host = "imap.buglight.test"
+user = "post@buglight.test"
+password = "..."               # secret
+
+[oast.default]                 # interactsh server for out-of-band callbacks
+url = "https://oast.pro"       # empty/missing: this public default
+token = ""                     # only for own servers that ask for it
 ```
 
-Everything an engagement *reaches out with* lives in that project's
-`config/config.toml` (created 0600 by `buglight init`, every section commented
-out). Nothing is inherited between projects; an `[llm.*]` left here is an error
-(the roster is global), and an `[identity]` left in the global file is too.
+A project holds **no credentials**. Its `config/config.toml` (created 0600 by
+`buglight init`) only references, by nick, what the engagement may use - and
+lists nothing by default, so a fresh project may use nothing until you say so.
+An account defined here (or an `[access]` in the global file) is an error.
 
 ```toml
+[access]                       # which global accounts this project may use
+identities = ["acme-user-a"]   # names into the global [identity.*]
+mailboxes = ["acme-imap"]      # names into the global [mailbox.*]
+oast = ["default"]             # names into the global [oast.*]
+
 [egress.headers]               # rides on every request this project sends
 User-Agent = "hackerone/yourname"
 
-[identity.acme-user-a]         # named accounts - the agent names them, never
-kind = "bearer"                # sees the values; two are the point (IDOR etc.)
-password = "..."               # secret: this file only
-email = "acme-a@buglight.test" # where this identity's mail arrives
-mailbox = "default"            # which [mailbox.<nick>] reads it
-
-[identity.acme-user-b]
-kind = "form"                  # form: the workbench logs in and keeps the session
-url = "https://app.acme.test/login"
-user_field = "email"
-pass_field = "password"
-login = "bob@buglight.test"
-password = "..."               # secret: this file only
-
-[tool_filter]                 # optional: a local model cuts tool-output noise
-llm = "local"                 # names an [llm.<nick>] from the global roster
-
-[oast.default]                # interactsh server for out-of-band callbacks
-url = "https://oast.pro"      # empty/missing: this public default
-token = ""                    # only for own servers that ask for it
-
-[mailbox.default]             # IMAP behind the identities' mail
-host = "imap.buglight.test"
-port = 993
-user = "post@buglight.test"
-password = "..."              # secret: this file only
-folder = "INBOX"              # ssl defaults to true
+[tool_filter]                  # optional: a local model cuts tool-output noise
+llm = "local"                  # names an [llm.<nick>] from the global roster
 ```
 
-Both files hold secrets and stay 0600; the store keeps fingerprints, never
-values. Copying a project folder copies its secrets with it.
+Secrets live only in the global file, 0600; the store keeps fingerprints, never
+values. A project may touch only the accounts its `[access]` lists (deny-by-
+default) and only the scope `scope.toml` allows.
 
 ## The store
 
