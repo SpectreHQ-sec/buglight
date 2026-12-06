@@ -3,7 +3,7 @@
 The engine panel used to forget everything on reload and fall back to
 hard-coded defaults, so a program tuned to ``stealth`` and ``cheap`` silently
 started its next tour on ``balanced`` and ``default``. The dial now lives in
-``<project>/config/run.toml``: the UI writes it on every change and on
+``<project>/config/run.toml``: the settings panel writes it on save and on
 start, ``buglight run`` reads it for any flag not given. No secrets here -
 the model is a nick into the global ``config.toml`` roster, never a key.
 
@@ -19,7 +19,7 @@ import tomllib
 from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 
-from .config import ConfigError
+from .config import ConfigError, toml_str
 from .egress import Governor
 
 RUN_FILE = "run.toml"  # inside <project>/config/
@@ -36,10 +36,11 @@ _NICK = re.compile(r"[\w.-]+")
 # panel overwrites the whole file the first time it saves. Keep these in step
 # with RunSettings above.
 RUN_TEMPLATE = f"""\
-# config/run.toml - the engine dial. The panel saves it on every change and on
-# start; `buglight run` reads it for any flag not given, and a CLI flag wins. No
-# secrets here - the model is a nick into the global roster. Uncomment a line to
-# override its default; anything left commented keeps the default shown.
+# config/run.toml - the engine dial. The settings panel saves it on save and
+# engine start saves it again; `buglight run` reads it for any flag not given,
+# and a CLI flag wins. No secrets here - the model is a nick into the global
+# roster. Uncomment a line to override its default; anything left commented
+# keeps the default shown.
 
 # planner = "default"     # [llm.<nick>] from the global roster, or a failover
 #                          # chain "main,backup" tried in order
@@ -170,9 +171,7 @@ def _toml(value: object) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, str):
-        # tomllib-compatible basic string: escape the two characters that
-        # would end it early
-        return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+        return toml_str(value)  # one escaper for every generated config file
     return repr(value)
 
 

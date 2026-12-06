@@ -10,16 +10,19 @@ from buglight.server import create_app
 
 @pytest.fixture()
 def app(tmp_path, monkeypatch):
-    # the model roster is global now; a temp one keeps the test hermetic and
-    # off the real ~/.config. api_key is a secret that must never leave on the
-    # wire - the panel sends nicks only.
+    # the model roster and the accounts are global now; a temp one keeps the
+    # test hermetic and off the real ~/.config. api_key and the passwords are
+    # secrets that must never leave on the wire - the panel sends nicks only.
     gconf = tmp_path / "global.toml"
     gconf.write_text(
         f'[workspace]\nroot = "{tmp_path}"\n\n'
         "[llm.default]\nmodel = 'd'\nbase_url = 'http://127.0.0.1:1/v1'\n\n"
         "[llm.cheap]\nmodel = 'm'\napi_key = 'sk-secret-1'\n"
         "base_url = 'http://127.0.0.1:1/v1'\n\n"
-        "[llm.local]\nmodel = 'q'\nbase_url = 'http://127.0.0.1:1/v1'\n"
+        "[llm.local]\nmodel = 'q'\nbase_url = 'http://127.0.0.1:1/v1'\n\n"
+        "[identity.acme-a]\nkind = 'bearer'\npassword = 'pw-secret'\n\n"
+        "[mailbox.imap]\nhost = 'imap.acme.test'\npassword = 'mb-secret'\n\n"
+        "[oast.default]\nurl = 'https://oast.example'\ntoken = 'tok-secret'\n"
     )
     monkeypatch.setenv("BUGLIGHT_CONFIG", str(gconf))
     proj = project_mod.init_project("acme", tmp_path)
@@ -258,23 +261,100 @@ def test_hint_close_endpoint(client):
 
 
 def test_scope_edit_is_validated_and_lands_at_once(client):
+    """The consent editor: GET is a rule table, PUT replaces it whole -
+    refused first if any rule is garbage - and the decision follows at once."""
     r = client.get("/api/projects/acme/scope")
-    assert "acme.test" in r.json()["content"]
+    assert r.json()["rules"][0]["value"] == "acme.test"
     bad = client.put(
         "/api/projects/acme/scope",
-        json={"content": '[[rule]]\nkind = "magic"\nvalue = "x"\n'},
+        json={"rules": [{"kind": "magic", "value": "x"}]},
     )
     assert bad.status_code == 400
     good = client.put(
         "/api/projects/acme/scope",
-        json={"content": '[[rule]]\nkind = "domain"\nvalue = "new.acme.test"\n'},
+        json={
+            "rules": [
+                {"kind": "domain", "value": "new.acme.test", "note": "per brief"},
+                {"kind": "wildcard", "value": "*.old.acme.test", "in_scope": False},
+            ]
+        },
     )
     assert good.status_code == 200
-    assert "new.acme.test" in client.get("/api/projects/acme/scope").json()["content"]
+    rules = client.get("/api/projects/acme/scope").json()["rules"]
+    assert [(x["kind"], x["value"], x["in_scope"]) for x in rules] == [
+        ("domain", "new.acme.test", True),
+        ("wildcard", "*.old.acme.test", False),
+    ]
+    assert rules[0]["note"] == "per brief"
     r = client.get(
         "/api/projects/acme/scope/check", params={"target": "https://new.acme.test/"}
     )
     assert r.json()["in_scope"] is True
+
+
+def test_a_scope_file_that_does_not_load_is_refused_both_ways(client, tmp_path):
+    """The consent is the one file that must never be guessed at: a hand edit
+    that the reader refuses is a 400 naming it, and no save overwrites what
+    the panel cannot read."""
+    (tmp_path / "acme" / "config" / "scope.toml").write_text(
+        '[[rule]]\nkind = "domain"\nvalue = "x"\nin_scope = "no"\n'
+    )
+    r = client.get("/api/projects/acme/scope")
+    assert r.status_code == 400 and "in_scope" in r.json()["detail"]
+    put = client.put(
+        "/api/projects/acme/scope",
+        json={"rules": [{"kind": "domain", "value": "y"}]},
+    )
+    assert put.status_code == 400 and "in_scope" in put.json()["detail"]
+
+
+def test_project_config_face_lists_the_roster_by_nick_only(client):
+    """The access editor: which global accounts this engagement may use,
+    picked from the roster - names only. A credential stays in the global
+    file; the wire carries nicks and nothing else."""
+    r = client.get("/api/projects/acme/config").json()
+    assert (r["identities"], r["mailboxes"], r["oast"]) == ([], [], [])
+    assert r["roster"] == {
+        "identities": ["acme-a"],
+        "mailboxes": ["imap"],
+        "oast": ["default"],
+    }
+    body = json.dumps(r)
+    for secret in ("sk-secret-1", "pw-secret", "mb-secret", "tok-secret"):
+        assert secret not in body
+
+
+def test_project_config_save_lands_and_scopes_the_effective_config(client, tmp_path):
+    put = client.put(
+        "/api/projects/acme/config",
+        json={
+            "identities": ["acme-a", "ghost"],
+            "egress_headers": {"User-Agent": "hackerone/me"},
+        },
+    )
+    assert put.status_code == 200
+    r = client.get("/api/projects/acme/config").json()
+    # a listed nick stays listed even when the roster lost it - unlisting is
+    # the human's call, never a save side effect
+    assert r["identities"] == ["acme-a", "ghost"]
+    assert r["egress_headers"] == {"User-Agent": "hackerone/me"}
+    assert (
+        'identities = ["acme-a", "ghost"]'
+        in (tmp_path / "acme" / "config" / "config.toml").read_text()
+    )
+
+
+def test_project_config_save_refuses_over_a_file_it_cannot_read(client, tmp_path):
+    """A rewrite must never drop what it does not understand: a hand section
+    in config.toml is refused, named, in both directions."""
+    (tmp_path / "acme" / "config" / "config.toml").write_text(
+        "[access]\nidentities = []\n\n[report]\nformat = 'pdf'\n"
+    )
+    r = client.get("/api/projects/acme/config")
+    assert r.status_code == 400 and "[report]" in r.json()["detail"]
+    put = client.put("/api/projects/acme/config", json={"identities": ["acme-a"]})
+    assert put.status_code == 400
+    assert "[report]" in (tmp_path / "acme" / "config" / "config.toml").read_text()
 
 
 def test_engine_unknown_profile_is_400(client):

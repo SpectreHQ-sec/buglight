@@ -1,4 +1,9 @@
-"""Scope matching tests - one of the three critical paths.
+"""Scope: matching, and the scope.toml the matching reads.
+
+Matching is one of the three critical paths - exclusions first, deny by
+default. The file contract rides with it: a closed schema (the consent must
+never be guessed at) and the settings panel's writer, which lands only what
+the matcher would accept.
 
 Run with: uv run pytest tests/test_scope.py -v
 """
@@ -7,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 
-from buglight.scope import Rule, decide, normalize
+from buglight.scope import Rule, decide, load_rules, normalize, save_rules
 
 # --- normalization -----------------------------------------------------------
 
@@ -190,3 +195,77 @@ def test_non_default_port_is_part_of_url_rule() -> None:
     rules = [Rule("url", "http://example.com:8080/")]
     assert decide("http://example.com:8080/x", rules).in_scope
     assert not decide("http://example.com/x", rules).in_scope
+
+
+# --- scope.toml: the file ---------------------------------------------------
+
+
+def test_the_rule_schema_is_closed(tmp_path) -> None:
+    """A key the file does not hold is refused, not carried: in the consent,
+    a silently ignored typo is a silently different consent."""
+    p = tmp_path / "scope.toml"
+    p.write_text('[[rule]]\nkind = "domain"\nvalue = "x"\nreason = "why not"\n')
+    with pytest.raises(ValueError, match="reason"):
+        load_rules(p)
+
+
+def test_a_stray_top_level_key_is_refused(tmp_path) -> None:
+    p = tmp_path / "scope.toml"
+    p.write_text('scope = "wide"\n\n[[rule]]\nkind = "domain"\nvalue = "x"\n')
+    with pytest.raises(ValueError, match="scope.toml holds"):
+        load_rules(p)
+
+
+def test_an_empty_value_is_refused(tmp_path) -> None:
+    p = tmp_path / "scope.toml"
+    p.write_text('[[rule]]\nkind = "domain"\nvalue = "  "\n')
+    with pytest.raises(ValueError, match="empty value"):
+        load_rules(p)
+
+
+def test_a_non_string_note_is_refused(tmp_path) -> None:
+    p = tmp_path / "scope.toml"
+    p.write_text('[[rule]]\nkind = "domain"\nvalue = "x"\nnote = 3\n')
+    with pytest.raises(ValueError, match="note"):
+        load_rules(p)
+
+
+def test_in_scope_must_be_a_bool_not_a_string(tmp_path) -> None:
+    """`in_scope = "no"` is truthy in Python - accepted, it would turn an
+    exclusion into an inclusion and widen the consent by typo."""
+    p = tmp_path / "scope.toml"
+    p.write_text('[[rule]]\nkind = "domain"\nvalue = "x"\nin_scope = "no"\n')
+    with pytest.raises(ValueError, match="in_scope"):
+        load_rules(p)
+
+
+def test_save_rules_rewrites_the_consent_from_the_table(tmp_path) -> None:
+    """The panel's door onto scope.toml: a save is a full rewrite of the rule
+    table, and what lands is what the matcher enforces from then on."""
+    p = tmp_path / "scope.toml"
+    rules = [
+        Rule(kind="domain", value="acme.test", in_scope=True, note="per brief"),
+        Rule(kind="url", value="https://acme.test/admin", in_scope=False),
+        # a regex is arbitrary text too - the round trip must hold it exactly
+        Rule(kind="regex", value=r"^https://acme\.test/a\"b$", in_scope=True),
+    ]
+    save_rules(p, rules)
+    assert load_rules(p) == rules
+    assert not decide("https://acme.test/admin", rules).in_scope
+
+
+def test_save_rules_never_lands_what_would_be_refused(tmp_path) -> None:
+    p = tmp_path / "scope.toml"
+    with pytest.raises(ValueError, match="kind"):
+        save_rules(p, [Rule(kind="magic", value="x")])
+    assert not p.exists()
+
+
+def test_save_rules_refuses_over_a_file_it_cannot_read(tmp_path) -> None:
+    """A rewrite must never drop what it does not understand - a consent the
+    matcher refuses is one no save silently replaces."""
+    p = tmp_path / "scope.toml"
+    p.write_text("[[rule]\n")
+    with pytest.raises(ValueError):
+        save_rules(p, [Rule(kind="domain", value="acme.test")])
+    assert p.read_text() == "[[rule]\n"  # untouched
