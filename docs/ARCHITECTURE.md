@@ -67,18 +67,25 @@ which accounts the engagement may use. There is no inheritance between projects.
 
 ```mermaid
 flowchart TB
-  G["~/.config/buglight/config.toml - mode 0600<br/>#91;workspace#93; root, roster #91;llm.*#93;,<br/>accounts: #91;identity.*#93; #91;mailbox.*#93; #91;oast.*#93; - all secrets"]
-
-  subgraph PROJ["project folder - one per engagement"]
+  subgraph GLOBAL["~/.config/buglight/config.toml - mode 0600<br/>every definition and every secret"]
     direction TB
-    C["config/config.toml - no secrets<br/>#91;access#93;: identities, mailboxes, oast (by nick)<br/>egress headers"]
-    R["config/run.toml<br/>engine dials: planner, worker, tool_filter,<br/>workers, noise, budgets, turns, seconds, trace"]
-    S["config/scope.toml<br/>the consent: in / out of scope"]
-    DB[("data/db.sqlite<br/>the store")]
+    W["#91;workspace#93;<br/>workspace root"]
+    L["#91;llm.*#93;<br/>model roster - base_url, api_key"]
+    A["#91;identity.*#93; #91;mailbox.*#93; #91;oast.*#93;<br/>accounts - passwords, tokens"]
+  end
+
+  subgraph PROJ["project folder - one per engagement, no credentials"]
+    direction TB
+    C["config/config.toml<br/>#91;access#93;: which accounts may be used, by nick<br/>plus egress headers"]
+    R["config/run.toml<br/>engine dial - model nicks, workers,<br/>noise, budgets, trace"]
+    S["config/scope.toml<br/>the consent - in / out of scope"]
+    DB[("data/db.sqlite<br/>the store - fingerprints, never values")]
     BLOB["data/blobs/<br/>request and response bodies"]
   end
 
-  G -->|"projects live here; accounts picked by nick in #91;access#93;"| PROJ
+  W -.->|"projects live under the root"| PROJ
+  L -.->|"models referenced by nick"| R
+  A -.->|"accounts referenced by nick"| C
 ```
 
 - **Secrets** (API keys, identity and mailbox passwords, OAST tokens) live only
