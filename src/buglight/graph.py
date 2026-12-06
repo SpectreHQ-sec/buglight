@@ -55,7 +55,7 @@ def _now() -> str:
 
 
 class Store:
-    """One project's graphs. Open the folder's .buglight/db.sqlite.
+    """One project's graphs. Open the folder's data/db.sqlite.
 
     Threads share the store but not the connection: each thread gets its
     own connection to the file (WAL serializes the writes), because one
@@ -1155,4 +1155,4 @@ def _ev_kind(kind) -> str:
 
 def project_store(root: Path) -> Store:
     """Open (and apply schema to) the store of a project folder."""
-    return Store(Path(root) / ".buglight" / "db.sqlite")
+    return Store(Path(root) / "data" / "db.sqlite")

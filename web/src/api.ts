@@ -231,7 +231,7 @@ export interface ReportRow {
   title: string;
 }
 
-/** The engine dial, saved per project in .buglight/run.toml. */
+/** The engine dial, saved per project in config/run.toml. */
 export interface RunSettings {
   llm: string;
   workers: number;

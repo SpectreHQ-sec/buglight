@@ -7,13 +7,13 @@ this repository - modules, schema, engine loop, tool surface.
 ## 1. Shape on disk
 
 ```
-~/.config/buglight/config.toml        global: [workspace] root, nothing else
+~/.config/buglight/config.toml        global: [workspace], roster [llm.*], accounts (0600)
 ~/bugbounty/<name>/                   one project = one folder
-  .buglight/db.sqlite                 the whole store (this schema)
-  .buglight/blobs/                    content-addressed bodies
-  .buglight/config.toml               identities, mailboxes, LLM, OAST, headers (0600)
-  .buglight/run.toml                  engine dial: model nick, workers, noise, budgets
-  scope.toml                          what may be touched; the consent
+  config/config.toml                  [access] lists + egress headers (no secrets)
+  config/scope.toml                   what may be touched; the consent
+  config/run.toml                     engine dial: model nick, workers, noise, budgets
+  data/db.sqlite                      the whole store (this schema)
+  data/blobs/                         content-addressed bodies
   reports/                            exported submissions
 ```
 
@@ -22,26 +22,35 @@ source, `npm run build` compiles into `src/buglight/web/`, and the wheel ships
 the built UI - `pip install buglight` needs no Node. `buglight serve` hands it
 all out on one port: UI at `/`, REST at `/api/*`, MCP at `/mcp`.
 
-A folder is a project iff it contains `.buglight/`. `buglight init` creates one;
-discovery is a directory scan, not a registry table. Copy the folder to move the
-engagement, delete it to forget it.
+A folder is a project once it has a `config/config.toml` or a `data/db.sqlite`.
+`buglight init` creates both subfolders; discovery is a directory scan, not a
+registry table. Copy the folder to move the engagement, delete it to forget it.
 
-The global config names the workspace root - the one thing that cannot live in
-a project, since it is how projects are found. Everything an engagement reaches
-out with is the project's own `.buglight/config.toml`: `[identity.<nick>]`,
-`[mailbox.<nick>]`, `[llm.<nick>]` (a local model included), `[oast.<nick>]`,
-`[egress.headers]` and `[tool_filter]`. No inheritance: two programs never share
-an account or a wire header by accident. A project section found in the global
-file is an error naming where it belongs, never a silent fallback or a silent
-drop. Secrets live in project config files and nowhere else; the store holds
-fingerprints, never values. A tool holding only a store finds the config next
-to it (`store.path.parent`).
+Config is split by owner. The global file holds every definition and secret,
+shared by every engagement: `[workspace]` (the project root - the one thing that
+cannot live in a project, since it is how projects are found), the model roster
+`[llm.<nick>]` (provider, model, base_url, api_key), and the accounts -
+`[identity.<nick>]` (passwords), `[mailbox.<nick>]` (IMAP, passwords) and
+`[oast.<nick>]` (tokens). A credential is pasted once, not per program. The
+project's own `config/config.toml` holds *no credential*: an `[access]` section
+lists, by nick, what this engagement may use (`identities`, `mailboxes`, `oast`),
+plus `[egress.headers]` (not a secret) and `[tool_filter]` (names a global
+`[llm.<nick>]`). Access is deny-by-default - a kind `[access]` does not list is a
+kind the project may not use - and the effective config a tool sees is the
+*intersection* of the global accounts with the access-lists, so a reference to
+an account the project may not use is simply absent and the tool's existing "no
+such identity" refusal fires. Each file refuses the other's sections, naming
+where they belong: an `[identity]` (or any account) in a project file, or an
+`[access]` in the global file, is an error. The global file holds the secrets
+and stays 0600; the store holds fingerprints, never values. A tool holding only
+a store finds the project config from it (`store.path.parent.parent / config`),
+then resolves it against the global accounts.
 
 `run.toml` is the engine dial - model nick (or failover chain), workers, noise
 profile, token/turn/second budgets, patrol, trace. The engine panel saves it on
 every change and on start; `buglight run` takes it for any flag not given and
 never writes it. Missing is the defaults; out of range is refused, never
-clamped. It holds no secrets: the model is a nick into `config.toml`.
+clamped. It holds no secrets: the model is a nick into the global roster.
 
 ## 2. Two graphs, one anchor table
 

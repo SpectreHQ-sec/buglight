@@ -112,8 +112,8 @@ class LLMClient:
         if not profile.base_url:
             raise LLMError(
                 f"llm profile {profile.nick!r} needs base_url "
-                "in the project's .buglight/config.toml (api_key only where the "
-                "server checks it)"
+                "in the global ~/.config/buglight/config.toml (api_key only "
+                "where the server checks it)"
             )
         self.profile = profile
         self._sleep = sleep or time.sleep

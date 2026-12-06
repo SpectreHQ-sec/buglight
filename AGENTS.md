@@ -18,9 +18,12 @@ this file is *how* we write it down.
 
 ## What this project is allowed to be
 
-- One project folder per engagement; the per-project SQLite store is the
-  **single source of truth**. Markdown and reports are generated views
-  rendered from the store on demand - never a second source of truth.
+- One project folder per engagement, two subfolders: `config/` holds the
+  files a human edits (`config.toml`, `scope.toml`, `run.toml`) and `data/`
+  holds the store (`db.sqlite`) and its `blobs/`. The per-project SQLite store
+  is the **single source of truth**; Markdown and reports are generated views
+  rendered from it on demand - never a second source of truth. A folder is a
+  project once it has a `config/config.toml` or a `data/db.sqlite`.
 - **Scope is the consent.** Out of scope is refused before the wire; what is
   in scope needs no further permission. There is no per-action approval flow.
 - **Every write goes through `buglight/tools.py`.** The engine's tools *are*
@@ -30,14 +33,24 @@ this file is *how* we write it down.
   enforced only by prompt text is not enforced.
 - Things that are human faces - `kill`, scope editing - exist as CLI/UI only.
   They are deliberately **not** tools and must never become tools.
-- Secrets live in the project's `.buglight/config.toml` (0600) and nowhere
-  else; `~/.config/buglight/config.toml` names the workspace root and nothing
-  more - a project section there is an error, never a fallback. The
-  store keeps fingerprints, never values. No `.env`, no generated secrets,
-  nothing secret in the repo. Accounts are named by identity nick
-  (`identity: "acme-user-a"`): the agent names the account, the egress
-  injects the credential, and no tool result ever carries a secret or a
-  live session cookie.
+- Config is split by owner. `~/.config/buglight/config.toml` (global, 0600)
+  holds every definition and secret, shared by every engagement: `[workspace]`,
+  the model roster `[llm.*]`, and the accounts - `[identity.*]` (passwords),
+  `[mailbox.*]` (passwords), `[oast.*]` (tokens). A project's
+  `config/config.toml` holds **no credentials**: an `[access]` section
+  references, by nick, what the engagement may use (`identities`, `mailboxes`,
+  `oast` - lists), plus `[egress.headers]` (not a secret) and `[tool_filter]`.
+  **Deny-by-default**: a kind `[access]` does not list is a kind the project
+  may not use. The effective config a tool sees is the intersection of the
+  global accounts with the project's access-lists, so the gate is enforced by
+  the tool's existing "no such identity" refusal, not decorative. Each file
+  refuses the other's sections, naming where they belong - an `[identity]` (or
+  any account) in a project file is an error (projects reference, never
+  define); an `[access]` in the global file is an error. The store keeps
+  fingerprints, never values. No `.env`, no generated secrets, nothing secret
+  in the repo. The agent names the identity nick (`identity: "acme-user-a"`),
+  the egress injects the credential, and no tool result ever carries a secret
+  or a live session cookie.
 - Findings keep their two axes apart: **verification** is the machine's
   (set only from checked proof), **triage** is the human's. Retests freeze
   their snapshot and only ever upgrade verification. CVSS is computed from

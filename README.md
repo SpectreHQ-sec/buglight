@@ -43,10 +43,10 @@ time.
 
 ```bash
 buglight init acme
-$EDITOR ~/bugbounty/acme/scope.toml     # what is in and out of scope
-$EDITOR ~/bugbounty/acme/hints.md       # optional: what you already know
-$EDITOR ~/bugbounty/acme/.buglight/config.toml  # identities, LLM, H1 header (secrets)
-buglight serve                          # http://127.0.0.1:8733
+$EDITOR ~/.config/buglight/config.toml        # models + API keys (shared, secrets)
+$EDITOR ~/bugbounty/acme/config/scope.toml    # what is in and out of scope
+$EDITOR ~/bugbounty/acme/config/config.toml   # identities, mailboxes, H1 header (secrets)
+buglight serve                                # http://127.0.0.1:8733
 ```
 
 Then run the engine from the web UI (Overview → engine panel), or drive the store
@@ -95,71 +95,66 @@ with its links and one-time codes. Attach a harness:
 ## Config
 
 Two files, split by owner. The global `~/.config/buglight/config.toml` (override
-with `$BUGLIGHT_CONFIG`) names the workspace and nothing else:
+with `$BUGLIGHT_CONFIG`, created 0600 by `buglight init`) holds every definition
+and secret, shared by every engagement: the workspace root, the model roster,
+and the accounts (identities, mailboxes, OAST). Paste a credential once, not per
+program.
 
 ```toml
 [workspace]
 root = "~/bugbounty"
+
+[llm.default]                  # the model the planner and workers run on
+provider = "openai"
+model = "..."
+base_url = "https://api.openai.com/v1"
+api_key = "..."                # secret
+
+[identity.acme-user-a]         # the agent names it, never sees the value
+kind = "bearer"                # bearer | basic | cookie | api | form
+password = "..."               # secret
+email = "acme-a@buglight.test" # where this identity's mail arrives
+mailbox = "acme-imap"          # which [mailbox.<nick>] reads it
+
+[mailbox.acme-imap]            # IMAP behind the identities' mail
+host = "imap.buglight.test"
+user = "post@buglight.test"
+password = "..."               # secret
+
+[oast.default]                 # interactsh server for out-of-band callbacks
+url = "https://oast.pro"       # empty/missing: this public default
+token = ""                     # only for own servers that ask for it
 ```
 
-Everything an engagement sends or spends with lives in that project's
-`.buglight/config.toml` (created 0600 by `buglight init`, every section commented
-out). Nothing is inherited between projects or from the global file; a project
-section left in the global file is an error that names where it belongs.
+A project holds **no credentials**. Its `config/config.toml` (created 0600 by
+`buglight init`) only references, by nick, what the engagement may use - and
+lists nothing by default, so a fresh project may use nothing until you say so.
+An account defined here (or an `[access]` in the global file) is an error.
 
 ```toml
+[access]                       # which global accounts this project may use
+identities = ["acme-user-a"]   # names into the global [identity.*]
+mailboxes = ["acme-imap"]      # names into the global [mailbox.*]
+oast = ["default"]             # names into the global [oast.*]
+
 [egress.headers]               # rides on every request this project sends
 User-Agent = "hackerone/yourname"
 
-[identity.acme-user-a]         # named accounts - the agent names them, never
-kind = "bearer"                # sees the values; two are the point (IDOR etc.)
-password = "..."               # secret: this file only
-email = "acme-a@buglight.test" # where this identity's mail arrives
-mailbox = "default"            # which [mailbox.<nick>] reads it
-
-[identity.acme-user-b]
-kind = "form"                  # form: the workbench logs in and keeps the session
-url = "https://app.acme.test/login"
-user_field = "email"
-pass_field = "password"
-login = "bob@buglight.test"
-password = "..."               # secret: this file only
-
-[llm.default]                 # profiles the built-in engine runs on
-provider = "openai"
-model = "..."
-api_key = "..."               # secret: this file only
-
-[llm.local]                   # a local model on any OpenAI-compatible API
-model = "qwen3:8b"
-base_url = "http://127.0.0.1:11434/v1"
-
-[tool_filter]                 # optional: the local model cuts tool-output noise
-llm = "local"
-
-[oast.default]                # interactsh server for out-of-band callbacks
-url = "https://oast.pro"      # empty/missing: this public default
-token = ""                    # only for own servers that ask for it
-
-[mailbox.default]             # IMAP behind the identities' mail
-host = "imap.buglight.test"
-port = 993
-user = "post@buglight.test"
-password = "..."              # secret: this file only
-folder = "INBOX"              # ssl defaults to true
+[tool_filter]                  # optional: a local model cuts tool-output noise
+llm = "local"                  # names an [llm.<nick>] from the global roster
 ```
 
-Secrets live in the project's config file and nowhere else. The store keeps
-fingerprints, never values. Copying a project folder copies its secrets with it.
+Secrets live only in the global file, 0600; the store keeps fingerprints, never
+values. A project may touch only the accounts its `[access]` lists (deny-by-
+default) and only the scope `scope.toml` allows.
 
 ## The store
 
-One folder per project: `scope.toml` (the consent), `hints.md`, `goals.md`, and
-`.buglight/` with `db.sqlite` (WAL), `blobs/`, `config.toml` (secrets) and
-`run.toml` (the engine dial the panel last saved; `buglight run` flags override
-it). The SQLite file is the single
-source of truth; markdown and reports are generated views rendered from it on
-demand.
+One folder per project, two subfolders: `config/` holds the files you edit -
+`config.toml` (identities, headers), `scope.toml` (the consent), `run.toml` (the
+engine dial the panel last saved; `buglight run` flags override it) - and `data/`
+holds `db.sqlite` (WAL) and `blobs/`. The SQLite file is the single source of
+truth; markdown and reports are generated views rendered from it on demand.
 
 Findings carry two independent axes: a machine verification
 (`unverified/verified/blocked/not_assessed/false_positive`, level 0-4) and a human

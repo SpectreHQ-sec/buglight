@@ -1,11 +1,14 @@
-"""Config is split by owner: the global file names the workspace and nothing
-else; identities, LLM profiles (a local one included), mailboxes, OAST servers,
-wire headers and the tool filter belong to one project's
-``.buglight/config.toml``, with no inheritance between projects.
+"""Config is split by owner: the accounts are yours, the access is the project's.
+
+The global file holds every definition and secret - the workspace root, the
+model roster [llm.*], and the accounts ([identity.*] with passwords,
+[mailbox.*] with passwords, [oast.*] with tokens). A project file holds no
+credentials: an [access] section references, by nick, what the engagement may
+use. The effective config a tool sees is the intersection - deny-by-default.
 
 A missing file is fine; a malformed or misplaced section is not - a typo in a
-file holding secrets must never be papered over, and a section left in the
-old global place must not be silently dropped."""
+file holding secrets must never be papered over, and an account defined in the
+wrong file must not be silently honored."""
 
 import stat
 from pathlib import Path
@@ -17,36 +20,79 @@ from buglight import project as project_mod
 
 
 def test_missing_files_give_defaults(tmp_path):
-    cfg = config_mod.load(tmp_path / "nope.toml")
-    assert cfg.identities == {}
-    assert cfg.llm == {}
-    assert cfg.egress_headers == {}
-    assert cfg.tool_filter is None
+    access = config_mod.load(tmp_path / "nope.toml")
+    assert access.identities == frozenset()
+    assert access.mailboxes == frozenset()
+    assert access.oast == frozenset()
+    assert access.egress_headers == {}
+    assert access.tool_filter is None
     ws = config_mod.load_workspace(tmp_path / "nope.toml")
     assert ws.root == Path("~/bugbounty").expanduser()
+    assert (ws.llm, ws.identities, ws.mailboxes, ws.oast) == ({}, {}, {}, {})
 
 
-def test_full_project_config(tmp_path):
+def test_global_file_holds_every_account(tmp_path):
+    """Models, identities, mailboxes and OAST servers - with their secrets -
+    all live in the one shared file, pasted once."""
+    p = tmp_path / "global.toml"
+    p.write_text(
+        '[workspace]\nroot = "/tmp/bb"\n\n'
+        '[llm.default]\nmodel = "gpt-5"\napi_key = "sk-x"\n\n'
+        '[identity.acme-a]\nkind = "bearer"\npassword = "t"\n'
+        'email = "acme-a@buglight.test"\nmailbox = "imap"\n\n'
+        '[mailbox.imap]\nhost = "imap.buglight.test"\npassword = "s3cret"\n\n'
+        '[oast.default]\nurl = "https://oast.pro"\ntoken = "oast-tok"\n'
+    )
+    ws = config_mod.load_workspace(p)
+    assert ws.root == Path("/tmp/bb")
+    assert ws.llm["default"].api_key == "sk-x"
+    assert ws.identities["acme-a"].password == "t"
+    assert ws.identities["acme-a"].mailbox == "imap"
+    assert ws.mailboxes["imap"].password == "s3cret"
+    assert ws.oast["default"].token == "oast-tok"
+
+
+def test_project_file_is_access_lists_only(tmp_path):
     p = tmp_path / "config.toml"
     p.write_text(
-        """
-[identity.acme-bot]
-kind = "form"
-login = "hunter@buglight.home"
-password = "s3cret"
-mailbox = "acme-imap"
-
-[llm.default]
-provider = "openai"
-model = "gpt-5"
-api_key = "sk-x"
-"""
+        "[access]\n"
+        'identities = ["acme-a", "acme-b"]\n'
+        'mailboxes = ["imap"]\n'
+        'oast = ["default"]\n\n'
+        '[egress.headers]\nUser-Agent = "hackerone/me"\n'
     )
-    cfg = config_mod.load(p)
-    ident = cfg.identities["acme-bot"]
-    assert ident.login == "hunter@buglight.home"
-    assert ident.password == "s3cret"  # secrets stay in config, not in the store
-    assert cfg.llm["default"].model == "gpt-5"
+    access = config_mod.load(p)
+    assert access.identities == {"acme-a", "acme-b"}
+    assert access.mailboxes == {"imap"}
+    assert access.oast == {"default"}
+    assert access.egress_headers == {"User-Agent": "hackerone/me"}
+
+
+def test_resolve_intersects_access_with_the_global_accounts():
+    """The effective config keeps only the accounts the project lists AND the
+    global file defines - deny-by-default, and a listed-but-undefined nick is
+    simply dropped (refused later, like any unknown nick)."""
+    ws = config_mod.Workspace(
+        path=Path("g"),
+        root=Path("/tmp/bb"),
+        identities={
+            "acme-a": config_mod.Identity(nick="acme-a", mailbox="imap"),
+            "acme-b": config_mod.Identity(nick="acme-b"),
+        },
+        mailboxes={"imap": config_mod.MailboxProfile(nick="imap", host="h")},
+        oast={"default": config_mod.OASTProfile(nick="default")},
+    )
+    access = config_mod.ProjectAccess(
+        path=Path("p"),
+        identities=frozenset({"acme-a", "ghost"}),  # ghost is undefined globally
+        mailboxes=frozenset({"imap"}),
+        oast=frozenset(),  # deny-by-default: no oast allowed
+    )
+    cfg = config_mod.resolve(access, ws)
+    assert set(cfg.identities) == {"acme-a"}  # acme-b not listed, ghost undefined
+    assert set(cfg.mailboxes) == {"imap"}
+    assert cfg.oast == {}
+    assert cfg.path == Path("p")
 
 
 def test_env_override_names_the_workspace(tmp_path, monkeypatch):
@@ -58,37 +104,59 @@ def test_env_override_names_the_workspace(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("section", config_mod.PROJECT_SECTIONS)
 def test_global_file_refuses_project_sections(tmp_path, section):
-    """It used to be honored there: dropping it quietly would send without
-    the header or identity the operator believes is configured."""
+    """An [access]/[egress]/[tool_filter] in the shared file has nothing to
+    scope: it is a mistake naming the project file."""
     p = tmp_path / "global.toml"
-    body = "[egress.headers]\nUser-Agent = 'x'\n" if section == "egress" else ""
-    p.write_text(f'[workspace]\nroot = "/tmp/bb"\n\n{body or f"[{section}]"}\n')
+    body = {
+        "egress": "[egress.headers]\nUser-Agent = 'x'\n",
+        "tool_filter": "[tool_filter]\nllm = 'local'\n",
+        "access": "[access]\nidentities = []\n",
+    }[section]
+    p.write_text(f'[workspace]\nroot = "/tmp/bb"\n\n{body}')
     with pytest.raises(config_mod.ConfigError, match=r"belong to a project"):
         config_mod.load_workspace(p)
 
 
-def test_project_file_refuses_workspace(tmp_path):
+@pytest.mark.parametrize("section", config_mod.GLOBAL_SECTIONS)
+def test_project_file_refuses_global_sections(tmp_path, section):
+    """Accounts, the roster and the workspace are global - a project that
+    defines one is a mistake naming the global file. The project references."""
     p = tmp_path / "config.toml"
-    p.write_text('[workspace]\nroot = "/tmp/bb"\n')
-    with pytest.raises(config_mod.ConfigError, match=r"\[workspace\] is global"):
+    p.write_text(
+        '[workspace]\nroot="/x"\n' if section == "workspace" else f"[{section}.x]\n"
+    )
+    with pytest.raises(config_mod.ConfigError, match=r"is global"):
         config_mod.load(p)
 
 
 def test_malformed_toml_names_the_file(tmp_path):
     p = tmp_path / "config.toml"
-    p.write_text("[identity.a\n")
+    p.write_text("[access\n")
     with pytest.raises(config_mod.ConfigError, match=str(p)):
         config_mod.load(p)
 
 
+def test_access_entries_must_be_lists_of_strings(tmp_path):
+    p = tmp_path / "config.toml"
+    p.write_text('[access]\nidentities = "acme-a"\n')  # a bare string is a typo
+    with pytest.raises(config_mod.ConfigError, match="access.identities"):
+        config_mod.load(p)
+
+
 def test_init_writes_a_private_inert_template(tmp_path):
-    """0600 because it will hold secrets; every section commented out so a
-    fresh project sends nothing it was not told to; never clobbered."""
+    """0600 because the global file will hold secrets; the project template is
+    every section commented out so a fresh project may use nothing; never
+    clobbered."""
     proj = project_mod.init_project("acme", tmp_path)
-    assert proj.config_path == proj.marker / "config.toml"
+    assert proj.config_path == proj.config_dir / "config.toml"
     assert stat.S_IMODE(proj.config_path.stat().st_mode) == 0o600
-    cfg = proj.config()
-    assert (cfg.identities, cfg.llm, cfg.egress_headers) == ({}, {}, {})
+    cfg = proj.config()  # no global file -> empty roster -> empty effective config
+    assert (cfg.identities, cfg.mailboxes, cfg.oast, cfg.egress_headers) == (
+        {},
+        {},
+        {},
+        {},
+    )
     assert cfg.tool_filter is None
 
     proj.config_path.write_text("[egress.headers]\nUser-Agent = 'hackerone/me'\n")
@@ -96,98 +164,42 @@ def test_init_writes_a_private_inert_template(tmp_path):
     assert proj.config().egress_headers == {"User-Agent": "hackerone/me"}
 
 
-def test_projects_share_nothing(tmp_path):
-    """Two programs, two configs: one program's accounts and header never
-    ride on the other's requests - there is no layer to inherit from."""
-    a = project_mod.init_project("acme", tmp_path)
-    b = project_mod.init_project("globex", tmp_path)
-    a.config_path.write_text(
-        "[identity.acme-a]\nkind = 'bearer'\npassword = 't'\n\n"
-        "[egress.headers]\nUser-Agent = 'hackerone/me'\n\n"
-        "[llm.local]\nmodel = 'qwen3:8b'\nbase_url = 'http://127.0.0.1:11434/v1'\n"
+def test_a_global_account_not_in_access_is_not_usable(tmp_path, monkeypatch):
+    """The gate is real: an identity defined globally but absent from the
+    project's [access] does not appear in the effective config, so its use is
+    refused like any unknown nick."""
+    g = tmp_path / "global.toml"
+    g.write_text(
+        f'[workspace]\nroot = "{tmp_path}"\n\n'
+        '[identity.acme-a]\nkind = "bearer"\npassword = "t"\n\n'
+        '[identity.acme-b]\nkind = "bearer"\npassword = "t"\n'
     )
-    assert set(a.config().identities) == {"acme-a"}
-    assert a.config().llm["local"].model == "qwen3:8b"
-    cb = b.config()
-    assert (cb.identities, cb.llm, cb.egress_headers) == ({}, {}, {})
-
-
-def test_egress_headers_are_parsed(tmp_path):
-    """The researcher identification some programs expect on the wire -
-    optional, and any name the program asks for, not just User-Agent."""
-    p = tmp_path / "config.toml"
-    p.write_text(
-        """
-[egress.headers]
-User-Agent = "hackerone/spectrehq"
-X-Buglight-Engagement = "crypto-com"
-"""
-    )
-    cfg = config_mod.load(p)
-    assert cfg.egress_headers == {
-        "User-Agent": "hackerone/spectrehq",
-        "X-Buglight-Engagement": "crypto-com",
-    }
+    monkeypatch.setenv("BUGLIGHT_CONFIG", str(g))
+    proj = project_mod.init_project("acme", tmp_path)
+    proj.config_path.write_text('[access]\nidentities = ["acme-a"]\n')
+    cfg = proj.config()
+    assert set(cfg.identities) == {"acme-a"}  # acme-b exists globally, not here
 
 
 def test_egress_header_values_must_be_strings(tmp_path):
-    # a table under [egress.headers] is a typo, not a header - same rule
-    # as the rest of the file: loud error over silent papering
+    # a table under [egress.headers] is a typo, not a header - loud over silent
     p = tmp_path / "config.toml"
     p.write_text("[egress.headers]\nUser-Agent = { oops = true }\n")
     with pytest.raises(ValueError, match="egress.headers.User-Agent"):
         config_mod.load(p)
 
 
-def test_mailbox_profiles_and_identity_address(tmp_path):
-    p = tmp_path / "config.toml"
-    p.write_text(
-        """
-[identity.acme-a]
-kind = "form"
-login = "acme-a"
-password = "s3cret"
-email = "acme-a@buglight.test"
-mailbox = "acme-imap"
-
-[mailbox.acme-imap]
-host = "imap.buglight.test"
-port = 143
-user = "post@buglight.test"
-password = "imap-s3cret"
-folder = "INBOX"
-ssl = false
-"""
-    )
-    cfg = config_mod.load(p)
-    box = cfg.mailboxes["acme-imap"]
-    assert (box.host, box.port, box.user, box.ssl) == (
-        "imap.buglight.test",
-        143,
-        "post@buglight.test",
-        False,
-    )
-    assert box.password == "imap-s3cret"  # this file only
-    ident = cfg.identities["acme-a"]
-    assert ident.email == "acme-a@buglight.test"
-    assert ident.mailbox == "acme-imap"
-    assert "email" not in ident.data and "mailbox" not in ident.data  # known keys
-
-
 # ---------------------------------------------------- [tool_filter] switch
 
 
 def test_tool_filter_section_is_the_switch(tmp_path):
-    """Absent, the feature does not exist - every result rides as it always
-    has. Present, it is on with its dial; the model it uses is an ordinary
-    [llm.<nick>] profile (a local server speaks the same API)."""
+    """Absent, the feature does not exist. Present, it is on with its dial; the
+    model it names is an [llm.<nick>] from the global roster (resolved later)."""
     p = tmp_path / "config.toml"
-    p.write_text(
-        '[llm.local]\nmodel = "qwen3:8b"\nbase_url = "http://127.0.0.1:11434/v1"\n'
-    )
+    p.write_text("[egress.headers]\nUser-Agent = 'x'\n")
     assert config_mod.load(p).tool_filter is None
 
-    p.write_text(p.read_text() + '\n[tool_filter]\nllm = "local"\nmin_chars = 900\n')
+    p.write_text('[tool_filter]\nllm = "local"\nmin_chars = 900\n')
     tf = config_mod.load(p).tool_filter
     assert tf.llm == "local"
     assert tf.min_chars == 900

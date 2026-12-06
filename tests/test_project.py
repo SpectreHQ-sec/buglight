@@ -8,7 +8,7 @@ from buglight import project as project_mod
 def test_init_creates_the_contract(tmp_path):
     proj = project_mod.init_project("acme", tmp_path)
     assert proj.path == tmp_path / "acme"
-    assert (proj.path / ".buglight" / "blobs").is_dir()
+    assert proj.blobs_path.is_dir()
     assert proj.scope_path.exists()
     # the store materializes on first open
     s = proj.store()
@@ -20,11 +20,10 @@ def test_init_creates_the_contract(tmp_path):
 
 
 def test_init_is_idempotent_and_never_clobbers_scope(tmp_path):
+    proj = project_mod.init_project("acme", tmp_path)
+    proj.scope_path.write_text('[[rule]]\nkind = "domain"\nvalue = "keep.me"\n')
     project_mod.init_project("acme", tmp_path)
-    scope = tmp_path / "acme" / "scope.toml"
-    scope.write_text('[[rule]]\nkind = "domain"\nvalue = "keep.me"\n')
-    project_mod.init_project("acme", tmp_path)
-    assert "keep.me" in scope.read_text()
+    assert "keep.me" in proj.scope_path.read_text()
 
 
 def test_discover_is_a_directory_scan(tmp_path):

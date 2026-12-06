@@ -121,17 +121,16 @@ def cfg(**kw):
 
 
 def test_no_section_means_no_filter():
-    assert build(cfg()) is None
+    assert build(cfg(), {}) is None
 
 
 def test_build_wires_the_profile_and_the_dial():
     from buglight.config import LLMProfile
 
-    c = cfg(
-        llm={"local": LLMProfile(nick="local", model="qwen3", base_url="http://x/v1")},
-        tool_filter=ToolFilterConfig(llm="local", min_chars=7),
-    )
-    f = build(c)
+    # the model nick resolves against the global roster, not the project config
+    roster = {"local": LLMProfile(nick="local", model="qwen3", base_url="http://x/v1")}
+    c = cfg(tool_filter=ToolFilterConfig(llm="local", min_chars=7))
+    f = build(c, roster)
     assert f.min_chars == 7
     assert f.llm.profile.model == "qwen3"
     f.close()
@@ -139,4 +138,4 @@ def test_build_wires_the_profile_and_the_dial():
 
 def test_build_names_the_known_profiles_on_a_typo():
     with pytest.raises(ValueError, match="tool_filter.llm"):
-        build(cfg(tool_filter=ToolFilterConfig(llm="nope")))
+        build(cfg(tool_filter=ToolFilterConfig(llm="nope")), {})

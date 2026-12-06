@@ -1,11 +1,13 @@
 """A project is a folder.
 
-``buglight init <name>`` creates it; ``.buglight/`` inside is what makes a
-folder a project (the store, the blobs, ``config.toml`` with the engagement's
-identities, LLM profiles and wire headers), ``scope.toml`` is the consent.
-There is no registry table: the project list is a directory scan of the
-workspace root, the one thing the global config names. Copy the folder to
-move the engagement - its secrets travel with it - delete it to forget it.
+``buglight init <name>`` creates it with two subfolders: ``config/`` holds the
+files a human edits (``config.toml`` with the engagement's identities,
+mailboxes and wire headers; ``scope.toml``, the consent; ``run.toml``, the
+engine dial), and ``data/`` holds the store and its blobs. A folder counts as
+a project when it has either - there is no registry table: the project list is
+a directory scan of the workspace root, the one thing the global config names.
+Copy the folder to move the engagement - its secrets travel with it - delete
+it to forget it.
 """
 
 from __future__ import annotations
@@ -17,7 +19,8 @@ from . import config as config_mod
 from .graph import Store
 from .scope import Rule, load_rules
 
-MARKER = ".buglight"
+CONFIG_DIR = "config"  # the human-edited files: config.toml, scope.toml, run.toml
+DATA_DIR = "data"  # the store and its blobs
 
 SCOPE_TEMPLATE = """\
 # scope.toml - what may be touched. This file is the consent.
@@ -53,12 +56,16 @@ class Project:
     _rules: list[Rule] | None = field(default=None, repr=False)
 
     @property
-    def marker(self) -> Path:
-        return self.path / MARKER
+    def config_dir(self) -> Path:
+        return self.path / CONFIG_DIR
+
+    @property
+    def data_dir(self) -> Path:
+        return self.path / DATA_DIR
 
     @property
     def store_path(self) -> Path:
-        return self.marker / "db.sqlite"
+        return self.data_dir / "db.sqlite"
 
     @property
     def reports_path(self) -> Path:
@@ -66,26 +73,29 @@ class Project:
 
     @property
     def blobs_path(self) -> Path:
-        return self.marker / "blobs"
+        return self.data_dir / "blobs"
 
     @property
     def scope_path(self) -> Path:
-        return self.path / "scope.toml"
+        return self.config_dir / "scope.toml"
 
     @property
     def config_path(self) -> Path:
-        return config_mod.project_config_path(self.marker)
+        return config_mod.project_config_path(self.path)
 
     def config(self) -> config_mod.Config:
-        """Read fresh on every call: an edit to the file applies to the next
-        engine start without restarting serve."""
-        return config_mod.load(self.config_path)
+        """The project's effective config: its [access] lists resolved against
+        the global accounts. Read fresh on every call - an edit to either file
+        applies to the next engine start without restarting serve."""
+        return config_mod.resolve(
+            config_mod.load(self.config_path), config_mod.load_workspace()
+        )
 
     @property
     def run_config_path(self) -> Path:
         from .runconfig import run_config_path
 
-        return run_config_path(self.marker)
+        return run_config_path(self.config_dir)
 
     def run_settings(self):
         """The engine dial last set for this project (defaults if never)."""
@@ -106,24 +116,34 @@ class Project:
         return Store(self.store_path)
 
 
+def is_project(path: Path) -> bool:
+    """A folder is a project once it has been init'd (its config template) or
+    once it holds a store - either is enough, so a project whose config was
+    deleted is still found by its data, and vice versa."""
+    path = Path(path)
+    return (path / CONFIG_DIR / config_mod.CONFIG_FILE).is_file() or (
+        path / DATA_DIR / "db.sqlite"
+    ).is_file()
+
+
 def init_project(name: str, root: Path | None = None) -> Project:
-    """Create the project folder with its store and a scope template.
+    """Create the project folder with its config and data subfolders and a
+    scope template.
 
     An existing project is returned as-is - init is idempotent, never clobbers
     an existing scope.toml, config or store."""
     root = Path(root or config_mod.load_workspace().root).expanduser()
-    path = root / name
-    marker = path / MARKER
-    marker.mkdir(parents=True, exist_ok=True)
-    (marker / "blobs").mkdir(exist_ok=True)
-    if not (path / "scope.toml").exists():
-        (path / "scope.toml").write_text(SCOPE_TEMPLATE.format(host=f"{name}.test"))
-    config_mod.write_template(marker)
-    return Project(name=name, path=path)
+    proj = Project(name=name, path=root / name)
+    proj.config_dir.mkdir(parents=True, exist_ok=True)
+    proj.blobs_path.mkdir(parents=True, exist_ok=True)
+    if not proj.scope_path.exists():
+        proj.scope_path.write_text(SCOPE_TEMPLATE.format(host=f"{name}.test"))
+    config_mod.write_template(proj.path)
+    return proj
 
 
 def discover(root: Path | None = None) -> list[Project]:
-    """The project registry: folders under the workspace root holding .buglight/."""
+    """The project registry: folders under the workspace root that are projects."""
     root = Path(root or config_mod.load_workspace().root).expanduser()
     if not root.is_dir():
         return []
@@ -131,7 +151,7 @@ def discover(root: Path | None = None) -> list[Project]:
     for entry in sorted(os_scandir(root), key=lambda e: e.name):
         if not entry.is_dir(follow_symlinks=False):
             continue
-        if (Path(entry.path) / MARKER).is_dir():
+        if is_project(Path(entry.path)):
             out.append(Project(name=entry.name, path=Path(entry.path)))
     return out
 
