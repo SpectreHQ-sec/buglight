@@ -1,18 +1,29 @@
 [project]
 name = "buglight"
-description = "Local bug-hunting workbench: a planning engine, an MCP server and a web UI over one project folder per engagement"
+description = "Local bug-hunting workbench: an autonomous LLM agent (planner/worker), an MCP server and a web UI over one project folder per engagement"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
 keywords = [
-    "bug-bounty",
-    "security-testing",
-    "vulnerability-management",
     "mcp",
-    "recon",
+    "model-context-protocol",
+    "mcp-server",
+    "ai-agent",
+    "llm",
+    "llm-agent",
+    "autonomous-agent",
+    "ai-security",
+    "llm-security",
+    "bug-bounty",
+    "penetration-testing",
     "pentest",
-    "workbench",
+    "offensive-security",
+    "reconnaissance",
+    "web-security",
+    "red-team",
+    "security-automation",
+    "vulnerability-management",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -25,6 +36,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Topic :: Security",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Typing :: Typed",
 ]
 dynamic = ["version"]
