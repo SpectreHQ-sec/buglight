@@ -203,6 +203,11 @@ Conventions - typing, docstrings, the tool discipline, known traps - live in
 [AGENTS.md](AGENTS.md); the human workflow is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Support
+
+buglight is free and AGPL-3.0. If it has saved you time, you can support my work
+via [GitHub Sponsors](https://github.com/sponsors/SpectreHQ-sec). Thank you.
+
 ## Acknowledgements
 
 Heavily inspired by [ARTEX](https://github.com/Autumn-27/artex) - its
