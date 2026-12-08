@@ -26,10 +26,9 @@ const Share2 = () => (
 const Bug = () => (
   <Icon><path d="M12 3l8 4v6c0 4-3 7-8 8-5-1-8-4-8-8V7z" /><path d="M9 12l2 2 4-4" /></Icon>
 );
-const Radio = () => (
-  <Icon><path d="M4 7h16M4 12h16M4 17h16" /><circle cx="8" cy="7" r="1.6" fill="currentColor" stroke="none" />
-  <circle cx="15" cy="12" r="1.6" fill="currentColor" stroke="none" />
-  <circle cx="10" cy="17" r="1.6" fill="currentColor" stroke="none" /></Icon>
+const Swap = () => (
+  <Icon><path d="M16 3l4 4-4 4" /><path d="M20 7H4" />
+  <path d="M8 21l-4-4 4-4" /><path d="M4 17h16" /></Icon>
 );
 const Activity = () => (
   <Icon><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Icon>
@@ -44,7 +43,10 @@ const BarChart3 = () => (
   <Icon><path d="M5 19V9M10 19V5M15 19v-7M20 19v-4" /></Icon>
 );
 const Cog = () => (
-  <Icon><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" /></Icon>
+  <Icon>
+    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+    <circle cx="12" cy="12" r="3" />
+  </Icon>
 );
 
 // Grouped by what you are doing, not by machinery: the home up top, then recon
@@ -60,7 +62,7 @@ const NAV = [
     group: "recon",
     items: [
       { to: "surface", label: "Surface", icon: Network },
-      { to: "traffic", label: "Traffic", icon: Radio },
+      { to: "traffic", label: "Traffic", icon: Swap },
     ],
   },
   {
