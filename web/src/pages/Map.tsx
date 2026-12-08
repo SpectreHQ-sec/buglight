@@ -35,6 +35,28 @@ const SLIDERS: {
   { key: "labelSize", label: "label size", min: 0.6, max: 2, step: 0.1, fmt: (v) => `${v.toFixed(1)}×` },
 ];
 
+const STORAGE_PREFIX = "buglight.map.";
+
+type MapPrefs = {
+  settings: MapSettings;
+  hidden: string[];
+  hideOrphans: boolean;
+  live: boolean;
+  showControls: boolean;
+};
+
+/** View preferences persist per project in localStorage - the graph data is
+ *  shared, how you look at it is yours. */
+function loadPrefs(project: string | undefined): Partial<MapPrefs> {
+  if (!project) return {};
+  try {
+    const raw = localStorage.getItem(STORAGE_PREFIX + project);
+    return raw ? (JSON.parse(raw) as Partial<MapPrefs>) : {};
+  } catch {
+    return {};
+  }
+}
+
 /** The mind map: the goal as the sun, intents around it, what each intent
  *  yielded hanging off it. Physics is for reading structure - the bigger
  *  the gravity well, the more the run poured into it. */
@@ -43,12 +65,13 @@ export default function MapPage() {
   const [params, setParams] = useSearchParams();
   const [graph, setGraph] = useState<GraphMap | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [live, setLive] = useState(true);
-  const [hidden, setHidden] = useState<Set<string>>(new Set(["digest"]));
-  const [hideOrphans, setHideOrphans] = useState(false);
-  const [settings, setSettings] = useState<MapSettings>(MAP_DEFAULTS);
+  const [saved] = useState(() => loadPrefs(project));
+  const [live, setLive] = useState(saved.live ?? true);
+  const [hidden, setHidden] = useState<Set<string>>(new Set(saved.hidden ?? ["digest"]));
+  const [hideOrphans, setHideOrphans] = useState(saved.hideOrphans ?? false);
+  const [settings, setSettings] = useState<MapSettings>({ ...MAP_DEFAULTS, ...saved.settings });
   const [reheat, setReheat] = useState(0);
-  const [showControls, setShowControls] = useState(false);
+  const [showControls, setShowControls] = useState(saved.showControls ?? false);
 
   const selected = params.get("node");
 
@@ -67,6 +90,25 @@ export default function MapPage() {
     const t = setInterval(load, 15000);
     return () => clearInterval(t);
   }, [project, live]);
+
+  // view preferences persist per project; the graph itself re-renders freely
+  useEffect(() => {
+    if (!project) return;
+    try {
+      localStorage.setItem(
+        STORAGE_PREFIX + project,
+        JSON.stringify({
+          settings,
+          hidden: Array.from(hidden),
+          hideOrphans,
+          live,
+          showControls,
+        }),
+      );
+    } catch {
+      // localStorage unavailable or full - preferences just will not persist
+    }
+  }, [project, settings, hidden, hideOrphans, live, showControls]);
 
   // hints are steering, not structure - they never enter the map.
   // Everything else does, connected or not: the hide-orphans checkbox
