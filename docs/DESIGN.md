@@ -126,10 +126,9 @@ Verification and triage are orthogonal and never overwrite each other:
   false_positive` with level 0-4. Only a retest verdict moves it - upward only.
   `reproduced`/`fixed` upgrade the level; nothing demotes it and nothing
   un-false-positives a finding.
-- **triage** (human): `confirmed / dismissed / accepted_risk / fixed`. The
-  operator's axis (`finding_triage`), with one courtesy: a `fixed` verdict
-  moves triage to `fixed` in the same transaction, because the machine just
-  proved the fix.
+- **triage** (human): `confirmed / dismissed`. The operator's axis
+  (`finding_triage`), and the operator's alone - agents are refused by role and a
+  retest never writes it. It toggles freely between the two.
 
 A retest freezes a snapshot at creation (finding + assets + constraints) so a
 later edit cannot rewrite history, one active retest per finding, and a second,
@@ -245,7 +244,7 @@ talks to it; the CLI talks to the same store directly. Tools the agents get:
 | `intent_add` | intent | planner only; max 4 per round, one batch |
 | `goal_prove` | goal | evidence-backed; last met goal closes the run |
 | `hint_add` | hint | the human's steer |
-| `finding_triage` | finding | operator only - the human axis (confirmed/dismissed/accepted_risk/fixed) |
+| `finding_triage` | finding | operator only - the human axis (confirmed/dismissed) |
 | `retest_start` | retest | freezes a snapshot; one active per finding |
 | `retest_verdict` | retest | reproduced/fixed/inconclusive with checked proof; upgrades verification upward only |
 | `node_detail` / `fact_list` / `finding_list` / `asset_list` | - | paginated reads |

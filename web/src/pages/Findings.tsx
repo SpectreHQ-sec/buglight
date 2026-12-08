@@ -25,9 +25,14 @@ export default function Findings() {
 
   const selected = params.get("node");
 
-  useEffect(() => {
+  const reload = () => {
     if (!project) return;
     api.findings(project).then(setFindings).catch(console.error);
+  };
+
+  useEffect(() => {
+    reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project]);
 
   const select = (id: number | null) => {
@@ -106,13 +111,17 @@ export default function Findings() {
                   <th>class</th>
                   <th className="num">score</th>
                   <th>proof</th>
-                  <th>state</th>
+                  <th>triage</th>
                   <th>recorded</th>
                 </tr>
               </thead>
               <tbody>
                 {shown.map((f) => (
-                  <tr key={f.id} className="clickable" onClick={() => select(f.id)}>
+                  <tr
+                    key={f.id}
+                    className={`clickable${f.triage === "dismissed" ? " dimmed" : ""}`}
+                    onClick={() => select(f.id)}
+                  >
                     <td>
                       <span className={`badge badge-${f.severity ?? "none"}`}>{f.severity ?? "-"}</span>
                     </td>
@@ -124,7 +133,11 @@ export default function Findings() {
                         {f.verification === "not_assessed" ? "not assessed" : f.verification}
                       </span>
                     </td>
-                    <td className="dim">{f.state}</td>
+                    <td>
+                      <span className={`badge badge-${f.triage === "dismissed" ? "none" : "blue"}`}>
+                        {f.triage ?? "confirmed"}
+                      </span>
+                    </td>
                     <td className="dim">{f.created_at}</td>
                   </tr>
                 ))}
@@ -145,6 +158,7 @@ export default function Findings() {
             project={project}
             nodeId={Number(selected)}
             onNavigate={(id) => select(id)}
+            onChanged={reload}
           />
         </Drawer>
       )}

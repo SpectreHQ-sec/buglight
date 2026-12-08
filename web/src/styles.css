@@ -394,6 +394,9 @@ td {
 tr:last-child td { border-bottom: none; }
 tbody tr.clickable { cursor: pointer; transition: background 0.1s ease; }
 tbody tr.clickable:hover td { background: var(--card-hover); }
+/* a dismissed row stays on the list but recedes; hover lifts it back */
+tbody tr.dimmed td { opacity: 0.5; }
+tbody tr.dimmed:hover td { opacity: 0.8; }
 
 /* edge columns get a little more breathing room than inner ones */
 th:first-child, td:first-child { padding-left: 16px; }

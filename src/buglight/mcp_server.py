@@ -335,8 +335,7 @@ def create_server(root: Path | None = None, only: str | None = None):
     def finding_triage(
         project: str, finding_id: int, triage: str, reason: str = ""
     ) -> dict:
-        """Human verdict: confirmed|dismissed|accepted_risk|fixed. Agents refused
-        by role."""
+        """Human verdict: confirmed|dismissed. Agents refused by role."""
         return _write(project, "finding_triage", locals())
 
     @server.tool()

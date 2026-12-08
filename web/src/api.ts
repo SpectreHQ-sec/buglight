@@ -42,6 +42,7 @@ export interface FindingSummary {
   verification: string;
   verification_level: number | null;
   state: string;
+  triage: string;
   created_at: string;
 }
 
@@ -367,6 +368,9 @@ export const api = {
   reportExport: (p: string, findingId: number) =>
     send<{ id: number; version: number; path: string; flags: { kind: string; line: number }[] }>(
       "POST", `/api/projects/${p}/findings/${findingId}/report/export`, {}),
+  triage: (p: string, findingId: number, triage: string, reason = "") =>
+    send<{ id: number; triage: string }>(
+      "POST", `/api/projects/${p}/findings/${findingId}/triage`, { triage, reason }),
   reports: (p: string) =>
     get<ReportRow[]>(`/api/projects/${p}/reports`),
   engagementPreview: (p: string) =>

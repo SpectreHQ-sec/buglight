@@ -730,8 +730,8 @@ class Store:
         An identical retry of an existing result is safe (idempotent); a
         second, different verdict is refused. reproduced/fixed upgrade
         verification only from unverified/not_assessed/blocked - never demote
-        an already-verified finding. fixed moves triage in the same
-        transaction. inconclusive changes nothing but itself."""
+        an already-verified finding. inconclusive changes nothing but
+        itself."""
         if verdict not in ("reproduced", "fixed", "inconclusive"):
             raise StoreError("verdict must be reproduced, fixed or inconclusive")
         if not summary or not evidence:
@@ -780,8 +780,6 @@ class Store:
                 payload["verification"] = "verified"
                 if verification_level is not None:
                     payload["verification_level"] = int(verification_level)
-        if verdict == "fixed":
-            payload["triage"] = "fixed"
         self.db.execute(
             "UPDATE node SET payload=?, updated_at=? WHERE id=?",
             (json.dumps(payload), _now(), finding_id),
@@ -815,10 +813,8 @@ class Store:
     def set_triage(self, finding_id: int, triage: str, reason: str = "") -> dict:
         """The human's axis. Agents never call this - the tool layer refuses
         them before they reach it."""
-        if triage not in ("confirmed", "dismissed", "accepted_risk", "fixed"):
-            raise StoreError(
-                "triage must be confirmed, dismissed, accepted_risk or fixed"
-            )
+        if triage not in ("confirmed", "dismissed"):
+            raise StoreError("triage must be confirmed or dismissed")
         row = self.db.execute(
             "SELECT payload FROM node WHERE id=? AND kind='finding'", (finding_id,)
         ).fetchone()
