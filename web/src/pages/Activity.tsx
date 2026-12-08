@@ -83,7 +83,7 @@ export default function Activity() {
           <h2>Model calls</h2>
         </div>
         {calls.length === 0 ? (
-          <p className="dim">no model calls recorded yet</p>
+          <div className="hollow">no model calls recorded yet</div>
         ) : (
           <div className="table-wrap">
             <table>
@@ -92,8 +92,8 @@ export default function Activity() {
                   <th>when</th>
                   <th>actor</th>
                   <th>model</th>
-                  <th>tokens in/out</th>
-                  <th>latency</th>
+                  <th className="num">tokens in/out</th>
+                  <th className="num">latency</th>
                   <th>status</th>
                 </tr>
               </thead>
@@ -109,10 +109,10 @@ export default function Activity() {
                       <td>
                         <code>{c.model || "-"}</code>
                       </td>
-                      <td>
+                      <td className="num">
                         {c.prompt_tokens}/{c.completion_tokens}
                       </td>
-                      <td className="dim">
+                      <td className="dim num">
                         {c.latency_ms != null ? `${c.latency_ms} ms` : "-"}
                       </td>
                       <td>
@@ -130,10 +130,7 @@ export default function Activity() {
                           {c.trace ? (
                             <TraceView trace={c.trace} />
                           ) : (
-                            <p className="dim">
-                              no trace for this call - llm trace was off;
-                              metering only
-                            </p>
+                            <p className="dim">no trace for this call</p>
                           )}
                         </td>
                       </tr>
@@ -151,7 +148,7 @@ export default function Activity() {
           <h2>Audit log</h2>
         </div>
         {rows.length === 0 ? (
-          <p className="dim">quiet</p>
+          <div className="hollow">quiet</div>
         ) : (
           <div className="table-wrap">
           <table>

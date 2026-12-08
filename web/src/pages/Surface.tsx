@@ -19,17 +19,32 @@ export default function Surface() {
   const shown = q
     ? assets.filter((a) => a.key.toLowerCase().includes(q) || a.type.includes(q))
     : assets;
+  const cov = (o: string) => coverage.filter((c) => c.outcome === o).length;
 
   return (
     <>
       <header className="page-head">
         <h1>Surface</h1>
+        <span className="dim">{assets.length} assets</span>
+      </header>
+
+      <div className="stats">
+        <Stat value={assets.length} label="assets" />
+        <Stat value={coverage.length} label="examined" />
+        <Stat value={cov("reported")} label="reported" tone="red" />
+        <Stat value={cov("needs_follow_up")} label="follow-up" />
+        <Stat value={cov("no_issue_found")} label="no issue" />
+        <Stat value={coverage.filter((c) => c.exhausted).length} label="enumerated" />
+      </div>
+
+      <div className="filters">
         <input
+          className="grow"
           placeholder="filter assets…"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
-      </header>
+      </div>
 
       <section>
         <div className="section-head">
@@ -37,7 +52,7 @@ export default function Surface() {
           <span className="hint">{shown.length} of {assets.length}</span>
         </div>
         {shown.length === 0 ? (
-          <p className="dim">nothing observed yet</p>
+          <div className="hollow">nothing observed yet</div>
         ) : (
           <div className="table-wrap">
             <table>
@@ -71,7 +86,7 @@ export default function Surface() {
           <h2>Coverage ledger</h2>
         </div>
         {coverage.length === 0 ? (
-          <p className="dim">nothing examined yet</p>
+          <div className="hollow">nothing examined yet</div>
         ) : (
           <div className="table-wrap">
             <table>
@@ -115,5 +130,14 @@ export default function Surface() {
         )}
       </section>
     </>
+  );
+}
+
+function Stat({ value, label, tone }: { value: number; label: string; tone?: "red" | "accent" }) {
+  return (
+    <div className="stat">
+      <div className={`stat-value${tone ? ` ${tone}` : ""}`}>{value}</div>
+      <div className="stat-label">{label}</div>
+    </div>
   );
 }

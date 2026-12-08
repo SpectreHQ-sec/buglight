@@ -42,7 +42,7 @@ export default function ScopeCard({ project }: { project: string }) {
   return (
     <section>
       <div className="section-head">
-        <h2>Scope - the consent</h2>
+        <h2>Scope</h2>
         <span className="hint">config/scope.toml</span>
       </div>
       <div className="card">
@@ -92,11 +92,11 @@ export default function ScopeCard({ project }: { project: string }) {
               </div>
             ))}
             {rules.length === 0 && (
-              <p className="dim">no rules - everything is out of scope until some are added</p>
+              <p className="dim">no rules</p>
             )}
             <div className="card-row" style={{ marginTop: 10 }}>
               <span className="dim">
-                {saved && <span style={{ color: "var(--green)" }}>saved - effective immediately</span>}
+                {saved && <span style={{ color: "var(--green)" }}>saved</span>}
                 {error && <span style={{ color: "var(--red)" }}>{error}</span>}
               </span>
               <span style={{ display: "flex", gap: 7 }}>

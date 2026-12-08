@@ -61,7 +61,7 @@ export default function Traffic() {
       </div>
 
       {rows.length === 0 ? (
-        <p className="dim">nothing captured yet</p>
+        <div className="hollow">nothing captured yet</div>
       ) : (
         <div className="table-wrap">
           <table>
@@ -72,8 +72,8 @@ export default function Traffic() {
                 <th>url</th>
                 <th>status</th>
                 <th>actor</th>
-                <th>size</th>
-                <th>time</th>
+                <th className="num">size</th>
+                <th className="num">time</th>
                 <th>captured</th>
               </tr>
             </thead>
@@ -123,8 +123,8 @@ function Row({
           </span>
         </td>
         <td className="dim">{r.actor}</td>
-        <td className="dim">{r.resp_len ?? "-"}</td>
-        <td className="dim">{r.duration_ms != null ? `${r.duration_ms} ms` : "-"}</td>
+        <td className="dim num">{r.resp_len ?? "-"}</td>
+        <td className="dim num">{r.duration_ms != null ? `${r.duration_ms} ms` : "-"}</td>
         <td className="dim">{r.created_at}</td>
       </tr>
       {open && (

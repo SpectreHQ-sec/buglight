@@ -210,6 +210,21 @@ code {
 }
 .empty h1 { color: var(--text); font-weight: 600; font-size: 18px; }
 
+/* a framed, centred empty state - stands in for a table or panel with no rows */
+.hollow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 116px;
+  padding: 24px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
 /* ---- page head + stat strip ---- */
 
 .page-head {
@@ -225,6 +240,13 @@ code {
   font-size: 20px;
   font-weight: 640;
   letter-spacing: -0.015em;
+}
+/* title plus its count on the left; actions fall to the right by space-between */
+.page-head .head-left {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
 }
 
 .stats {
@@ -373,6 +395,13 @@ tr:last-child td { border-bottom: none; }
 tbody tr.clickable { cursor: pointer; transition: background 0.1s ease; }
 tbody tr.clickable:hover td { background: var(--card-hover); }
 
+/* edge columns get a little more breathing room than inner ones */
+th:first-child, td:first-child { padding-left: 16px; }
+th:last-child, td:last-child { padding-right: 16px; }
+
+/* numeric columns align right on the decimal and read as a column of figures */
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
 /* ---- filters ---- */
 
 .filters { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
@@ -464,6 +493,30 @@ input[type="checkbox"]:checked::after {
 }
 
 /* ---- settings forms (settings page) ---- */
+
+/* a responsive grid of labelled fields - label above its control, filling the
+   card width and wrapping instead of two narrow columns floating in dead space */
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 15px 18px;
+}
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field > span {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+}
+.field select, .field input[type="number"] { width: 100%; box-sizing: border-box; }
+.field.checkbox { flex-direction: row; align-items: center; gap: 8px; }
+.field.checkbox > span {
+  text-transform: none;
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--text);
+}
+
 
 .rule-row {
   display: grid;
