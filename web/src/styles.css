@@ -877,9 +877,61 @@ tbody tr.exchange-row td { border-bottom: 1px solid var(--line); }
   color: var(--muted);
   text-transform: lowercase;
 }
+/* custom range: a thin rounded track, amber fill to the left of the knob, a
+   light knob with a soft shadow, and the lamp ring on focus. --pct (set inline
+   from the value) drives the webkit fill; Firefox fills with -moz-range-progress */
 .map-control input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
   width: 100%;
-  accent-color: var(--accent);
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+.map-control input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 99px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--pct, 0%),
+    var(--line) var(--pct, 0%)
+  );
+}
+.map-control input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  margin-top: -4.5px;
+  border-radius: 99px;
+  background: #e9ebef;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  transition: box-shadow 0.12s ease;
+}
+.map-control input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line);
+}
+.map-control input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--accent);
+}
+.map-control input[type="range"]::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  border-radius: 99px;
+  background: #e9ebef;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.map-control input[type="range"]:focus { outline: none; }
+.map-control input[type="range"]:focus::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--accent-ring);
+}
+.map-control input[type="range"]:focus::-moz-range-thumb {
+  box-shadow: 0 0 0 4px var(--accent-ring);
 }
 .map-buttons {
   flex-direction: row;

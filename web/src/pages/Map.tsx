@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { api, type GraphMap } from "../api";
 import Drawer from "../components/Drawer";
@@ -177,6 +177,9 @@ export default function MapPage() {
               max={s.max}
               step={s.step}
               value={settings[s.key]}
+              style={{
+                "--pct": `${((settings[s.key] - s.min) / (s.max - s.min)) * 100}%`,
+              } as CSSProperties}
               onChange={(e) =>
                 setSettings((prev) => ({ ...prev, [s.key]: Number(e.target.value) }))
               }
