@@ -54,21 +54,29 @@ export default function EngineCard({ project }: { project: string }) {
   };
 
   const run = status?.run;
+  const pct =
+    run && run.budget_tokens
+      ? Math.min(100, Math.round((run.spent_tokens / run.budget_tokens) * 100))
+      : null;
   return (
     <div className="card">
-      <div className="card-row">
-        <span className={`badge badge-${status?.running ? "green" : "none"}`}>
-          {status?.running ? "running" : "idle"}
+      <div className="engine-row">
+        <span className="engine-state">
+          <span className={`pulse${status?.running ? "" : " idle"}`} aria-hidden="true" />
+          {status?.running ? "Running" : "Idle"}
         </span>
-        <span>
-          engine{" "}
-          {run && (
-            <span className="dim">
-              · run #{run.id} · {run.spent_tokens} tok /{" "}
-              {run.budget_tokens ?? "∞"} · {run.spent_turns} turns
+        <span className="engine-spring">
+          {pct !== null && (
+            <span className="meter">
+              <i style={{ width: `${pct}%` }} />
             </span>
           )}
         </span>
+        {run && (
+          <span className="dim" style={{ whiteSpace: "nowrap" }}>
+            {run.spent_tokens} / {run.budget_tokens ?? "∞"} tok · {run.spent_turns} turns
+          </span>
+        )}
         {status?.running ? (
           <button className="button" disabled={busy} onClick={stop}>
             stop
