@@ -7,10 +7,12 @@ export default function NodeDetailPanel({
   project,
   nodeId,
   onNavigate,
+  onChanged,
 }: {
   project: string;
   nodeId: number;
   onNavigate?: (nodeId: number) => void;
+  onChanged?: () => void;
 }) {
   const [detail, setDetail] = useState<NodeDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -18,6 +20,7 @@ export default function NodeDetailPanel({
   const [exporting, setExporting] = useState(false);
   const [retesting, setRetesting] = useState(false);
   const [verdictFor, setVerdictFor] = useState<number | null>(null);
+  const [triaging, setTriaging] = useState(false);
 
   const refresh = () =>
     api.node(project, nodeId).then(setDetail).catch((e) => setError(String(e)));
@@ -132,9 +135,33 @@ export default function NodeDetailPanel({
             </dd>
             <dt>triage</dt>
             <dd>
-              <span className={`badge badge-${payload.triage === "dismissed" ? "none" : payload.triage === "fixed" ? "green" : "blue"}`}>
-                {payload.triage ?? "confirmed"}
-              </span>
+              {detail.kind === "finding" ? (
+                <span style={{ display: "inline-flex", gap: 6 }}>
+                  {(["confirmed", "dismissed"] as const).map((t) => (
+                    <button
+                      key={t}
+                      className={`button small${(payload.triage ?? "confirmed") === t ? " primary" : ""}`}
+                      disabled={triaging}
+                      onClick={() => {
+                        setTriaging(true);
+                        api.triage(project, detail.id, t)
+                          .then(() => {
+                            onChanged?.();
+                            return refresh();
+                          })
+                          .catch((e) => setError(String(e)))
+                          .finally(() => setTriaging(false));
+                      }}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </span>
+              ) : (
+                <span className={`badge badge-${payload.triage === "dismissed" ? "none" : "blue"}`}>
+                  {payload.triage ?? "confirmed"}
+                </span>
+              )}
               <span className="dim"> · human axis</span>
             </dd>
           </>

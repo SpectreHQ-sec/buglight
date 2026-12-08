@@ -163,8 +163,8 @@ def intent_add(ctx: WriteContext, args: dict) -> dict:
 
 
 def finding_triage(ctx: WriteContext, args: dict) -> dict:
-    """The human's axis on a finding: confirmed / dismissed / accepted_risk /
-    fixed. Never an agent's - refused by role before any store is touched."""
+    """The human's axis on a finding: confirmed / dismissed. Never an agent's -
+    refused by role before any store is touched."""
     if ctx.role != "operator":
         raise ToolRefused("triage is the human's alone")
     _need(args, "finding_id", "triage")
@@ -927,7 +927,7 @@ SCHEMAS: dict[str, tuple[str, dict]] = {
         ),
     ),
     "finding_triage": (
-        "Human verdict: confirmed|dismissed|accepted_risk|fixed. Operator only.",
+        "Human verdict: confirmed|dismissed. Operator only.",
         _obj(
             {"finding_id": _INT, "triage": _STR, "reason": _STR},
             ["finding_id", "triage"],

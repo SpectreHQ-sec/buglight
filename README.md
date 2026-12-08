@@ -166,12 +166,12 @@ flags override it) - and `data/`
 holds `db.sqlite` (WAL) and `blobs/`. The SQLite file is the single source of
 truth; markdown and reports are generated views rendered from it on demand.
 
-Findings carry two independent axes: a machine verification
-(`unverified/verified/blocked/not_assessed/false_positive`, level 0-4) and a human
-triage (`confirmed/dismissed/accepted_risk/fixed`). Retests are snapshot-frozen and
-upgrade verification upward only; `fixed` moves triage in the same transaction.
-Reports score CVSS from the vector alone and include no remediation section - the
-store holds the bug, the vendor fixes it.
+Findings carry two independent axes: a machine verification (set only from
+checked proof - `verified` once the wire backs the claim, `unverified` until it
+does) and a human triage (`confirmed` or `dismissed`, your call - agents never
+touch it, and you can toggle it freely). Retests are snapshot-frozen and only
+ever raise verification. Reports score CVSS from the vector alone and include no
+remediation section - the store holds the bug, the vendor fixes it.
 
 ## Documentation
 

@@ -90,8 +90,8 @@ ours are `node`/`edge`/`anchor`/`coverage` and "buglight").
 Two separate axes - this separation is the point:
 - **verification** (machine): `unverified / verified / blocked / not_assessed /
   false_positive` + evidence level 0-4 + note. Set only by checked proof.
-- **triage** (human): confirmed / dismissed / accepted-risk etc. Never touched by
-  agents.
+- **triage** (human): confirmed / dismissed. Never touched by agents; toggles
+  freely.
 
 Retest run (our `buglight prove`):
 - **Snapshot at creation** (finding + assets + constraints JSON) so a later edit
@@ -104,7 +104,7 @@ Retest run (our `buglight prove`):
 - A completed reproduced/fixed upgrades verification **only from
   unverified/not_assessed/blocked** - never demotes an already-verified finding;
   inconclusive/failed/stopped never changes anything.
-- `fixed` updates triage in the same transaction.
+- A retest never writes triage - the human axis is the human's alone.
 - **Recovery on restart:** stale `pending/running` retests are sealed as stopped,
   and a load failure seals by conversation handle so nothing wedges as "retesting".
   *(Carry both - the wedge they describe is real.)**

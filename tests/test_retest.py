@@ -149,12 +149,12 @@ def test_false_positive_is_not_upgradeable_by_retest(store):
     assert p["verification"] == "false_positive"
 
 
-def test_fixed_moves_triage_in_the_same_transaction(store):
+def test_fixed_verdict_leaves_triage_untouched(store):
     fid = mk_finding(store)
     rid = store.retest_start(fid)
     store.retest_verdict(rid, "fixed", "patched", "404 now")
     p = finding_payload(store, fid)
-    assert p["triage"] == "fixed"
+    assert p["triage"] == "confirmed"  # a retest never writes the human axis
     assert p["verification"] == "verified"  # it was real; that stands
 
 
@@ -211,11 +211,11 @@ def test_triage_is_the_humans_alone(store):
         "finding_triage",
         {
             "finding_id": fid,
-            "triage": "accepted_risk",
+            "triage": "dismissed",
             "reason": "mitigated by gateway",
         },
     )
-    assert out["triage"] == "accepted_risk"
+    assert out["triage"] == "dismissed"
     assert finding_payload(store, fid)["triage_reason"] == "mitigated by gateway"
 
 
