@@ -44,7 +44,7 @@ export default function RunDialCard({ project }: { project: string }) {
     <section>
       <div className="section-head">
         <h2>Engine dial</h2>
-        <span className="hint">config/run.toml - what a tour runs on</span>
+        <span className="hint">config/run.toml</span>
       </div>
       <div className="card">
         {rc === null ? (

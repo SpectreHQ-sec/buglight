@@ -69,7 +69,6 @@ export default function Surface() {
       <section>
         <div className="section-head">
           <h2>Coverage ledger</h2>
-          <span className="hint">an absent finding is never a clean target</span>
         </div>
         {coverage.length === 0 ? (
           <p className="dim">nothing examined yet</p>

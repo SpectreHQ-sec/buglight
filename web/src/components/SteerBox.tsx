@@ -34,9 +34,6 @@ export default function SteerBox({
 
   return (
     <div className="card">
-      <div className="card-row" style={{ marginBottom: 8 }}>
-        <span className="dim">steer the hunt - hints go to workers, goals to the planner</span>
-      </div>
       <div className="filters" style={{ marginBottom: 8 }}>
         <input
           className="grow"

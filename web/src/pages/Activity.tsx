@@ -81,10 +81,6 @@ export default function Activity() {
       <section style={{ marginTop: 0 }}>
         <div className="section-head">
           <h2>Model calls</h2>
-          <span className="hint">
-            what the model was shown and did - the exchange text is kept only
-            when llm trace is ticked at engine start
-          </span>
         </div>
         {calls.length === 0 ? (
           <p className="dim">no model calls recorded yet</p>
@@ -153,7 +149,6 @@ export default function Activity() {
       <section>
         <div className="section-head">
           <h2>Audit log</h2>
-          <span className="hint">every tool call and write-back, and who did it</span>
         </div>
         {rows.length === 0 ? (
           <p className="dim">quiet</p>
