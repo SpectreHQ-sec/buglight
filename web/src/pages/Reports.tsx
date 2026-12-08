@@ -37,7 +37,6 @@ export default function Reports() {
     <>
       <header className="page-head">
         <h1>Reports</h1>
-        <span className="dim">generated views of the store</span>
         <button className="button primary" disabled={busy} onClick={exportEngagement}>
           {busy ? "exporting…" : "export engagement summary"}
         </button>
@@ -50,14 +49,14 @@ export default function Reports() {
           {last.flags.length > 0 && (
             <>
               {" "}· ! redaction flags:{" "}
-              {last.flags.map((f) => `${f.kind}@${f.line}`).join(", ")} - check before sending
+              {last.flags.map((f) => `${f.kind}@${f.line}`).join(", ")}
             </>
           )}
         </p>
       )}
 
       {rows.length === 0 ? (
-        <p className="dim">nothing exported yet</p>
+        <div className="hollow">nothing exported yet</div>
       ) : (
         <div className="table-wrap">
           <table>

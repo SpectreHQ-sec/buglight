@@ -51,28 +51,50 @@ export default function RunDialCard({ project }: { project: string }) {
           <p className="dim">{error ?? "loading…"}</p>
         ) : (
           <>
-            <div className="cols">
-              <div className="cfg">
-                <span className="dim">planner model:</span>
+            <div className="settings-grid">
+              <label className="field">
+                <span>planner model</span>
                 <select value={rc.settings.planner} onChange={(e) => set("planner", e.target.value)}>
                   {nicks(rc.settings.planner).map((n) => (
                     <option key={n} value={n}>{n}</option>
                   ))}
                 </select>
-                <span className="dim">worker model:</span>
+              </label>
+              <label className="field">
+                <span>worker model</span>
                 <select value={rc.settings.worker} onChange={(e) => set("worker", e.target.value)}>
                   {nicks(rc.settings.worker).map((n) => (
                     <option key={n} value={n}>{n}</option>
                   ))}
                 </select>
-                <span className="dim">tool filter:</span>
+              </label>
+              <label className="field">
+                <span>parallel workers</span>
+                <select value={rc.settings.workers} onChange={(e) => set("workers", Number(e.target.value))}>
+                  {Array.from(new Set([1, 2, 3, 4, rc.settings.workers])).map((n) => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>traffic profile</span>
+                <select value={rc.settings.noise} onChange={(e) => set("noise", e.target.value)}>
+                  {rc.noise_profiles.map((n) => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>tool filter</span>
                 <select value={rc.settings.tool_filter} onChange={(e) => set("tool_filter", e.target.value)}>
                   {/* empty = no filter; the local-model nick turns it on */}
                   {Array.from(new Set(["", ...rc.llm_profiles, rc.settings.tool_filter])).map((n) => (
                     <option key={n} value={n}>{n === "" ? "(off)" : n}</option>
                   ))}
                 </select>
-                <span className="dim">filter below (chars):</span>
+              </label>
+              <label className="field">
+                <span>filter below (chars)</span>
                 <input
                   type="number"
                   min={1}
@@ -80,21 +102,9 @@ export default function RunDialCard({ project }: { project: string }) {
                   value={rc.settings.tool_filter_min_chars}
                   onChange={(e) => set("tool_filter_min_chars", Number(e.target.value))}
                 />
-              </div>
-              <div className="cfg">
-                <span className="dim">parallel workers:</span>
-                <select value={rc.settings.workers} onChange={(e) => set("workers", Number(e.target.value))}>
-                  {Array.from(new Set([1, 2, 3, 4, rc.settings.workers])).map((n) => (
-                    <option key={n} value={n}>{n}</option>
-                  ))}
-                </select>
-                <span className="dim">traffic profile:</span>
-                <select value={rc.settings.noise} onChange={(e) => set("noise", e.target.value)}>
-                  {rc.noise_profiles.map((n) => (
-                    <option key={n} value={n}>{n}</option>
-                  ))}
-                </select>
-                <span className="dim">tokens per tour:</span>
+              </label>
+              <label className="field">
+                <span>tokens per tour</span>
                 <input
                   type="number"
                   min={1000}
@@ -102,14 +112,18 @@ export default function RunDialCard({ project }: { project: string }) {
                   value={rc.settings.budget_tokens}
                   onChange={(e) => set("budget_tokens", Number(e.target.value))}
                 />
-                <span className="dim">turns per intent:</span>
+              </label>
+              <label className="field">
+                <span>turns per intent</span>
                 <input
                   type="number"
                   min={1}
                   value={rc.settings.turns}
                   onChange={(e) => set("turns", Number(e.target.value))}
                 />
-                <span className="dim">seconds per intent:</span>
+              </label>
+              <label className="field">
+                <span>seconds per intent</span>
                 <input
                   type="number"
                   min={0}
@@ -117,7 +131,9 @@ export default function RunDialCard({ project }: { project: string }) {
                   value={rc.settings.intent_seconds}
                   onChange={(e) => set("intent_seconds", Number(e.target.value))}
                 />
-                <span className="dim">planner patrol (s):</span>
+              </label>
+              <label className="field">
+                <span>planner patrol (s)</span>
                 <input
                   type="number"
                   min={0}
@@ -125,17 +141,19 @@ export default function RunDialCard({ project }: { project: string }) {
                   value={rc.settings.patrol_seconds}
                   onChange={(e) => set("patrol_seconds", Number(e.target.value))}
                 />
-                <span className="dim">llm trace:</span>
+              </label>
+              <label className="field checkbox">
                 <input
                   type="checkbox"
                   checked={rc.settings.llm_trace}
                   onChange={(e) => set("llm_trace", e.target.checked)}
                 />
-              </div>
+                <span>llm trace</span>
+              </label>
             </div>
-            <div className="card-row" style={{ marginTop: 10 }}>
+            <div className="card-row" style={{ marginTop: 14 }}>
               <span className="dim">
-                {saved && <span style={{ color: "var(--green)" }}>saved - runs the next tour</span>}
+                {saved && <span style={{ color: "var(--green)" }}>saved</span>}
                 {error && <span style={{ color: "var(--red)" }}>{error}</span>}
                 {!saved && !error && rc.config_error && (
                   <span style={{ color: "var(--red)" }}>{rc.config_error}</span>

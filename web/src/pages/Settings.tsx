@@ -15,7 +15,6 @@ export default function Settings() {
     <>
       <header className="page-head">
         <h1>Settings</h1>
-        <span className="dim">the project files - run.toml · scope.toml · config.toml</span>
       </header>
       {project && <RunDialCard project={project} />}
       {project && <ScopeCard project={project} />}

@@ -83,6 +83,9 @@ export default function Stats() {
 
   return (
     <div className="stats-page">
+      <header className="page-head">
+        <h1>Stats</h1>
+      </header>
       <section>
         <h2>totals</h2>
         <div className="kpi-row">
@@ -140,9 +143,7 @@ export default function Stats() {
       <section>
         <h2>where the prompt weight lives</h2>
         {anatomyEntries.length === 0 ? (
-          <div className="empty">
-            no traces kept - start a tour with llm trace to see the anatomy
-          </div>
+          <div className="hollow">no traces kept</div>
         ) : (
           <>
             {anatomyEntries.map(([key, chars]) => (
@@ -157,12 +158,6 @@ export default function Stats() {
                 tone={ANATOMY_TONES[key] ?? "blue"}
               />
             ))}
-            <p className="hint">
-              chars measured from the traces; tool schemas are counted from
-              the tool list each role is sent - they ride in every call.
-              token estimate calibrated at {stats.chars_per_token} chars/tok
-              on this project's own calls.
-            </p>
           </>
         )}
       </section>
@@ -170,7 +165,7 @@ export default function Stats() {
       <section>
         <h2>tool results by size</h2>
         {tools.length === 0 ? (
-          <div className="empty">no traced tool calls yet</div>
+          <div className="hollow">no traced tool calls yet</div>
         ) : (
           tools.map((t) => (
             <Bar
@@ -188,7 +183,7 @@ export default function Stats() {
       <section>
         <h2>prompt growth per intent</h2>
         {growth.length === 0 ? (
-          <div className="empty">no calls yet</div>
+          <div className="hollow">no calls yet</div>
         ) : (
           <>
             {growth.map((g) => (
@@ -207,10 +202,6 @@ export default function Stats() {
                 }
               />
             ))}
-            <p className="hint">
-              red = the prompt more than doubled inside the intent - history
-              growing faster than work.
-            </p>
           </>
         )}
       </section>

@@ -159,11 +159,11 @@ export default function AccessCard({ project }: { project: string }) {
                 </button>
               </div>
             ))}
-            {rows.length === 0 && <p className="dim">none - requests carry no extra headers</p>}
+            {rows.length === 0 && <p className="dim">none</p>}
 
             <div className="card-row" style={{ marginTop: 10 }}>
               <span className="dim">
-                {saved && <span style={{ color: "var(--green)" }}>saved - effective on the next tour</span>}
+                {saved && <span style={{ color: "var(--green)" }}>saved</span>}
                 {error && <span style={{ color: "var(--red)" }}>{error}</span>}
               </span>
               <span style={{ display: "flex", gap: 7 }}>

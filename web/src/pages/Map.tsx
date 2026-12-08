@@ -48,6 +48,7 @@ export default function MapPage() {
   const [hideOrphans, setHideOrphans] = useState(false);
   const [settings, setSettings] = useState<MapSettings>(MAP_DEFAULTS);
   const [reheat, setReheat] = useState(0);
+  const [showControls, setShowControls] = useState(false);
 
   const selected = params.get("node");
 
@@ -154,8 +155,15 @@ export default function MapPage() {
         >
           {live ? "live" : "paused"}
         </button>
+        <button
+          className={`button small${showControls ? " primary" : ""}`}
+          onClick={() => setShowControls((v) => !v)}
+        >
+          tune layout
+        </button>
       </div>
 
+      {showControls && (
       <div className="map-controls">
         {SLIDERS.map((s) => (
           <div key={s.key} className="map-control">
@@ -192,11 +200,12 @@ export default function MapPage() {
           </button>
         </div>
       </div>
+      )}
 
       {error && <p className="dim">the map needs the updated server ({error})</p>}
       {!error && !graph && <p className="dim">loading…</p>}
       {!error && graph && view.nodes.length === 0 && (
-        <p className="dim">nothing to map yet</p>
+        <div className="hollow">nothing to map yet</div>
       )}
       {!error && graph && view.nodes.length > 0 && (
         <ForceMap

@@ -51,7 +51,7 @@ export default function Facts() {
       </div>
 
       {rows.length === 0 ? (
-        <p className="dim">nothing observed yet</p>
+        <div className="hollow">nothing observed yet</div>
       ) : (
         <div className="table-wrap">
           <table>

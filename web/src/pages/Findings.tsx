@@ -58,7 +58,7 @@ export default function Findings() {
       </header>
 
       {findings.length === 0 ? (
-        <p className="dim">zero confirmed findings is a valid outcome</p>
+        <div className="hollow">zero confirmed findings is a valid outcome</div>
       ) : (
         <>
           <div className="stats">
@@ -104,7 +104,7 @@ export default function Findings() {
                   <th>severity</th>
                   <th>title</th>
                   <th>class</th>
-                  <th>score</th>
+                  <th className="num">score</th>
                   <th>proof</th>
                   <th>state</th>
                   <th>recorded</th>
@@ -118,7 +118,7 @@ export default function Findings() {
                     </td>
                     <td>{f.title}</td>
                     <td>{f.class}</td>
-                    <td>{f.cvss_score ?? "-"}</td>
+                    <td className="num">{f.cvss_score ?? "-"}</td>
                     <td>
                       <span className={`badge badge-${verificationBadge(f.verification)}`}>
                         {f.verification === "not_assessed" ? "not assessed" : f.verification}
