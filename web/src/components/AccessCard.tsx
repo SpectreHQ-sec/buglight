@@ -3,12 +3,6 @@ import { api, type ProjectConfig } from "../api";
 
 type Kind = "identities" | "mailboxes" | "oast";
 
-const KIND_HINT: Record<Kind, string> = {
-  identities: "the agent names them; the credential never leaves the global config",
-  mailboxes: "IMAP behind the identities' mail",
-  oast: "empty still reaches the public oast.pro - a list gates your own servers",
-};
-
 interface HeaderRow {
   name: string;
   value: string;
@@ -32,7 +26,6 @@ function PickList({
   return (
     <div>
       <div className="pick-title">{kind}</div>
-      <p className="dim" style={{ margin: "2px 0 8px" }}>{KIND_HINT[kind]}</p>
       {names.length === 0 ? (
         <p className="dim">none defined in the global config</p>
       ) : (
@@ -119,7 +112,7 @@ export default function AccessCard({ project }: { project: string }) {
     <section>
       <div className="section-head">
         <h2>Access & egress</h2>
-        <span className="hint">config/config.toml - what this engagement may use</span>
+        <span className="hint">config/config.toml</span>
       </div>
       <div className="card">
         {cfg === null ? (
@@ -139,9 +132,6 @@ export default function AccessCard({ project }: { project: string }) {
             </div>
 
             <div className="pick-title" style={{ marginTop: 16 }}>egress headers</div>
-            <p className="dim" style={{ margin: "2px 0 8px" }}>
-              ride on EVERY request sent - researcher identification some programs demand
-            </p>
             {rows.map((r, i) => (
               <div className="kv-row" key={i}>
                 <input

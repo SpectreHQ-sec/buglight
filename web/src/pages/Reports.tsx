@@ -57,7 +57,7 @@ export default function Reports() {
       )}
 
       {rows.length === 0 ? (
-        <p className="dim">nothing exported yet - findings export from their drawer</p>
+        <p className="dim">nothing exported yet</p>
       ) : (
         <div className="table-wrap">
           <table>

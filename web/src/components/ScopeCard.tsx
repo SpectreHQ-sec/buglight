@@ -43,7 +43,7 @@ export default function ScopeCard({ project }: { project: string }) {
     <section>
       <div className="section-head">
         <h2>Scope - the consent</h2>
-        <span className="hint">config/scope.toml - exclusions win; no rule matches is denied</span>
+        <span className="hint">config/scope.toml</span>
       </div>
       <div className="card">
         {rules === null ? (

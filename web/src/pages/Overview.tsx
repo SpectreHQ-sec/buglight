@@ -61,7 +61,6 @@ export default function OverviewPage() {
       <section>
         <div className="section-head">
           <h2>Hints</h2>
-          <span className="hint">steering for the workers - closed, never deleted</span>
         </div>
         {ov.hints.length === 0 && <p className="dim">none yet</p>}
         {ov.hints.map((h) => (
@@ -91,7 +90,6 @@ export default function OverviewPage() {
       <section>
         <div className="section-head">
           <h2>Goals</h2>
-          <span className="hint">what would count as success</span>
         </div>
         {ov.goals.length === 0 && <p className="dim">none yet</p>}
         {ov.goals.map((g) => (
@@ -129,7 +127,6 @@ export default function OverviewPage() {
         <section>
           <div className="section-head">
             <h2>Frontier</h2>
-            <span className="hint">open intents</span>
           </div>
           {ov.frontier.length === 0 && <p className="dim">no open intents</p>}
           {ov.frontier.map((n) => (
@@ -145,7 +142,6 @@ export default function OverviewPage() {
         <section>
           <div className="section-head">
             <h2>Running</h2>
-            <span className="hint">who holds the lease</span>
           </div>
           {ov.running.length === 0 && <p className="dim">nothing running</p>}
           {ov.running.map((n) => (
@@ -162,7 +158,6 @@ export default function OverviewPage() {
       <section>
         <div className="section-head">
           <h2>Findings</h2>
-          <span className="hint">click for evidence</span>
         </div>
         {ov.findings.length === 0 && (
           <p className="dim">zero confirmed findings is a valid outcome</p>
