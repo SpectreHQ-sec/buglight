@@ -1,12 +1,18 @@
-https://github.com/user-attachments/assets/276aac81-708a-4449-8153-b6ecffbe5e2c
+<h1 align="center">buglight</h1>
 
 <p align="center">
-  <img src="docs/assets/findings-1.png" alt="" width="820">
-  <img src="docs/assets/findings-2.png" alt="" width="820">
+  A local, pip-installable bug-hunting workbench. Point it at a target in scope -
+  the planner/worker engine hunts, proves what it finds, and writes up each bug
+  with evidence, from a CLI, an MCP server or the web UI. Nothing to install but Python.
 </p>
 
-A local, pip-installable bug-hunting workbench: a CLI, an MCP server and a web UI over
-one project folder per engagement. Nothing to install but Python.
+<p align="center">
+  <a href="https://pypi.org/project/buglight/"><img alt="PyPI" src="https://img.shields.io/pypi/v/buglight?color=e8a33d"></a>
+  <a href="https://pypi.org/project/buglight/"><img alt="Python" src="https://img.shields.io/pypi/pyversions/buglight"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
+</p>
+
+https://github.com/user-attachments/assets/276aac81-708a-4449-8153-b6ecffbe5e2c
 
 ```bash
 pip install buglight
@@ -17,6 +23,11 @@ buglight serve                # web UI + MCP on localhost; switch projects in th
 The method: an event-driven planner emits exploration intents, workers execute them
 against the target, and every result lands in two linked graphs - what exists (assets)
 and what was tried (exploration) - so a finding always carries the path that found it.
+
+<p align="center">
+  <img src="docs/assets/findings-1.png" alt="" width="820">
+  <img src="docs/assets/findings-2.png" alt="" width="820">
+</p>
 
 - `docs/DESIGN.md` - architecture, data model, engine loop, tool surface
 - `docs/METHOD.md` - behavior inventory: what the engine enforces, what was left out
