@@ -41,6 +41,7 @@ type MapPrefs = {
   settings: MapSettings;
   hidden: string[];
   hideOrphans: boolean;
+  autoFit: boolean;
   live: boolean;
   showControls: boolean;
 };
@@ -69,6 +70,7 @@ export default function MapPage() {
   const [live, setLive] = useState(saved.live ?? true);
   const [hidden, setHidden] = useState<Set<string>>(new Set(saved.hidden ?? ["digest"]));
   const [hideOrphans, setHideOrphans] = useState(saved.hideOrphans ?? false);
+  const [autoFit, setAutoFit] = useState(saved.autoFit ?? true);
   const [settings, setSettings] = useState<MapSettings>({ ...MAP_DEFAULTS, ...saved.settings });
   const [reheat, setReheat] = useState(0);
   const [showControls, setShowControls] = useState(saved.showControls ?? false);
@@ -101,6 +103,7 @@ export default function MapPage() {
           settings,
           hidden: Array.from(hidden),
           hideOrphans,
+          autoFit,
           live,
           showControls,
         }),
@@ -108,7 +111,7 @@ export default function MapPage() {
     } catch {
       // localStorage unavailable or full - preferences just will not persist
     }
-  }, [project, settings, hidden, hideOrphans, live, showControls]);
+  }, [project, settings, hidden, hideOrphans, autoFit, live, showControls]);
 
   // hints are steering, not structure - they never enter the map.
   // Everything else does, connected or not: the hide-orphans checkbox
@@ -190,6 +193,14 @@ export default function MapPage() {
           />
           hide orphans
         </label>
+        <label className="map-check" title="keep the whole graph framed and centred">
+          <input
+            type="checkbox"
+            checked={autoFit}
+            onChange={(e) => setAutoFit(e.target.checked)}
+          />
+          auto fit
+        </label>
         <button
           className={`button small${live ? " primary" : ""}`}
           onClick={() => setLive(!live)}
@@ -260,6 +271,7 @@ export default function MapPage() {
           settings={settings}
           paused={!live}
           reheat={reheat}
+          autoFit={autoFit}
           onSelect={(key) => {
             if (key.startsWith("n")) select(Number(key.slice(1)));
           }}
