@@ -104,6 +104,7 @@ export default function ForceMap({
   paused,
   reheat,
   onSelect,
+  autoFit,
 }: {
   nodes: GraphNode[];
   edges: GraphEdge[];
@@ -112,6 +113,7 @@ export default function ForceMap({
   paused: boolean;
   reheat: number;
   onSelect: (key: string) => void;
+  autoFit?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -123,6 +125,7 @@ export default function ForceMap({
   const settingsRef = useRef(settings);
   const pausedRef = useRef(paused);
   const selectRef = useRef(onSelect);
+  const autoFitRef = useRef(false);
   const viewRef = useRef({ x: 0, y: 0, k: 1 });
   const hoverRef = useRef<string | null>(null);
   const dragRef = useRef<{ key: string | null; px: number; py: number; moved: boolean }>({
@@ -134,6 +137,7 @@ export default function ForceMap({
   settingsRef.current = settings;
   pausedRef.current = paused;
   selectRef.current = onSelect;
+  autoFitRef.current = autoFit ?? false;
 
   // (re)build the simulation when the shape really changes - a refresh with
   // the same data must not move a single pixel
@@ -371,12 +375,41 @@ export default function ForceMap({
       ctx.globalAlpha = 1;
     };
 
+    // auto-fit: ease the view each frame to frame every node with padding, so
+    // the graph stays centred and the camera pulls back as it grows. Manual
+    // pan/zoom are suppressed while it is on; the toggle hands control back.
+    const fit = () => {
+      const sim = simRef.current;
+      if (!sim) return;
+      const ns = sim.nodes();
+      if (!ns.length) return;
+      const sz = settingsRef.current.nodeSize;
+      let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+      for (const n of ns) {
+        const r = n.r * sz, x = n.x ?? 0, y = n.y ?? 0;
+        if (x - r < a) a = x - r;
+        if (x + r > c) c = x + r;
+        if (y - r < b) b = y - r;
+        if (y + r > d) d = y + r;
+      }
+      const pad = 90;
+      const bw = Math.max(1, c - a), bh = Math.max(1, d - b);
+      let tk = Math.min((wrap.clientWidth - 2 * pad) / bw, (wrap.clientHeight - 2 * pad) / bh, 1.1);
+      tk = Math.max(0.12, tk);
+      const cx = (a + c) / 2, cy = (b + d) / 2;
+      const v = viewRef.current, e = 0.08;
+      v.k += (tk - v.k) * e;
+      v.x += (wrap.clientWidth / 2 - cx * tk - v.x) * e;
+      v.y += (wrap.clientHeight / 2 - cy * tk - v.y) * e;
+    };
+
     const loop = () => {
       const sim = simRef.current;
       const busy = dragRef.current.key != null;
       if (sim && (busy || !pausedRef.current) && sim.alpha() > sim.alphaMin()) {
         sim.tick();
       }
+      if (autoFitRef.current) fit();
       draw();
       raf = requestAnimationFrame(loop);
     };
@@ -400,6 +433,7 @@ export default function ForceMap({
         return;
       }
       if (e.buttons === 1) {
+        if (autoFitRef.current) return; // camera is managed while auto-fit is on
         // empty-space drag pans
         const dx = e.clientX - drag.px;
         const dy = e.clientY - drag.py;
@@ -450,6 +484,7 @@ export default function ForceMap({
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      if (autoFitRef.current) return; // zoom is managed while auto-fit is on
       const rect = canvas.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
