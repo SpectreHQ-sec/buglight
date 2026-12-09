@@ -1,8 +1,4 @@
 <p align="center">
-  <img src="docs/assets/buglight.jpg" alt="" width="360">
-</p>
-
-<p align="center">
   <img src="docs/assets/map.png" alt="" width="820">
   <img src="docs/assets/findings.png" alt="" width="820">
 </p>
