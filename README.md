@@ -1,7 +1,8 @@
 https://github.com/user-attachments/assets/276aac81-708a-4449-8153-b6ecffbe5e2c
 
 <p align="center">
-  <img src="docs/assets/findings.png" alt="" width="820">
+  <img src="docs/assets/findings-1.png" alt="" width="820">
+  <img src="docs/assets/findings-2.png" alt="" width="820">
 </p>
 
 A local, pip-installable bug-hunting workbench: a CLI, an MCP server and a web UI over
