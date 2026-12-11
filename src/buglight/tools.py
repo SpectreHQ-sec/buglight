@@ -139,6 +139,18 @@ def _str_list(args: dict, name: str) -> list[str]:
     return [str(x).strip() for x in raw if str(x).strip()]
 
 
+def _as_int(args: dict, name: str) -> int | None:
+    """An optional integer argument. A value that will not parse is a refusal
+    the model can read, not an int() crash buried in a stack trace."""
+    raw = args.get(name)
+    if raw is None or raw == "":
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        raise ToolRefused(f"{name} must be an integer, got {raw!r}") from None
+
+
 def intent_add(ctx: WriteContext, args: dict) -> dict:
     """New work in the frontier. The planner's alone: one generator of intent
     keeps the frontier coherent instead of a shouting match."""
@@ -372,10 +384,13 @@ def asset_record(ctx: WriteContext, args: dict) -> dict:
     """Something that exists. The asset graph grows only from observation."""
     _fence(ctx)
     _need(args, "type", "key")
-    parent_id = int(args["parent_id"]) if args.get("parent_id") else None
-    aid = ctx.store.asset_upsert(
-        args["type"], args["key"], parent_id=parent_id, data=args.get("data") or {}
-    )
+    parent_id = _as_int(args, "parent_id")
+    try:
+        aid = ctx.store.asset_upsert(
+            args["type"], args["key"], parent_id=parent_id, data=args.get("data") or {}
+        )
+    except StoreError as exc:
+        raise ToolRefused(str(exc)) from exc
     return {"id": aid}
 
 
@@ -383,8 +398,7 @@ def fact_record(ctx: WriteContext, args: dict) -> dict:
     """One consolidated observation. Delta only - the store refuses a repeat."""
     _fence(ctx)
     _need(args, "summary")
-    intent_id = args.get("intent_id")
-    intent_id = int(intent_id) if intent_id else ctx.intent_id
+    intent_id = _as_int(args, "intent_id") or ctx.intent_id
     try:
         fid = ctx.store.record_fact(
             intent_id,
@@ -405,8 +419,7 @@ def finding_report(ctx: WriteContext, args: dict) -> dict:
     """A triggered, evidenced vulnerability. No evidence, no finding."""
     _fence(ctx)
     _need(args, "title", "class", "evidence")
-    intent_id = args.get("intent_id")
-    intent_id = int(intent_id) if intent_id else ctx.intent_id
+    intent_id = _as_int(args, "intent_id") or ctx.intent_id
     try:
         fid = ctx.store.report_finding(
             intent_id,
@@ -454,8 +467,7 @@ def coverage_record(ctx: WriteContext, args: dict) -> dict:
     """A negative result is real work; an absent finding is not a clean target."""
     _fence(ctx)
     _need(args, "surface", "risk_area", "outcome")
-    intent_id = args.get("intent_id")
-    intent_id = int(intent_id) if intent_id else ctx.intent_id
+    intent_id = _as_int(args, "intent_id") or ctx.intent_id
     discovery = args.get("discovery")
     try:
         cid = ctx.store.record_coverage(
@@ -1064,6 +1076,32 @@ EXTRA_WORKER_TOOLS = [
                     },
                 },
                 "required": ["method", "url"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "http_probe",
+            "description": (
+                "Probe many paths under one base in a single call "
+                "(scope-enforced, paced, captured). The batch filter before "
+                "hand-crafting requests: results cluster by status and size, "
+                "so a wall of 404s is one line and live paths stand out. "
+                "Paths cap at 50; GET by default. http_request for one "
+                "crafted request."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "base": {"type": "string"},
+                    "paths": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                    },
+                    "method": {"type": "string"},
+                },
+                "required": ["base", "paths"],
             },
         },
     },

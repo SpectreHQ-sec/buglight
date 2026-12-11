@@ -252,3 +252,38 @@ def testclean_headers_unit():
     out = clean_headers({"Cookie": "sid=1", "Accept": "application/json"})
     assert out["Cookie"].startswith("[fingerprint:")
     assert out["Accept"] == "application/json"
+
+
+def test_dict_body_is_serialized_as_json(store, tmp_path):
+    """A JSON API is the common case: the model names the body as an object
+    and the egress serializes it, defaulting the content-type so the server
+    parses it. A dict handed straight to httpx used to crash."""
+    seen = {}
+
+    def handler(request):
+        seen["body"] = request.content
+        seen["ctype"] = request.headers.get("content-type")
+        return httpx.Response(200)
+
+    e, _ = mk_egress(store, handler, tmp_path)
+    e.send("POST", "https://acme.test/login", body={"user": "a", "pass": "b"})
+    assert seen["body"] == b'{"user": "a", "pass": "b"}'
+    assert seen["ctype"] == "application/json"
+
+
+def test_dict_body_keeps_callers_content_type(store, tmp_path):
+    """An explicit content-type wins - the default only fills a gap."""
+    seen = {}
+
+    def handler(request):
+        seen["ctype"] = request.headers.get("content-type")
+        return httpx.Response(200)
+
+    e, _ = mk_egress(store, handler, tmp_path)
+    e.send(
+        "POST",
+        "https://acme.test/x",
+        headers={"Content-Type": "application/vnd.api+json"},
+        body={"a": 1},
+    )
+    assert seen["ctype"] == "application/vnd.api+json"
