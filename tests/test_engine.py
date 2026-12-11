@@ -24,15 +24,17 @@ from buglight.engine import (
     Engine,
     EngineConfig,
     _assistant_msg,
+    _cluster_probe,
     _compact_history,
     _compact_line,
+    _need_int,
     _tool_msg,
 )
-from buglight.llm import Reply, ToolCall, Usage
+from buglight.llm import LLMError, Reply, ToolCall, Usage
 from buglight.project import init_project
 from buglight.scope import Rule
 from buglight.tool_filter import ToolFilter
-from buglight.tools import WriteContext
+from buglight.tools import ToolRefused, WriteContext
 
 
 class FakeLLM:
@@ -1024,3 +1026,159 @@ def test_dead_probes_steer_the_worker_off_a_failing_loop(project):
     assert any(
         marker in (msg.get("content") or "") for call in worker_calls for msg in call
     )
+
+
+# --------------------------------------------------------------------------
+# Hunt robustness: a bad tool call is a readable refusal, not a logged crash;
+# a transient planner failure is retried, not counted as a round; http_probe
+# sweeps a path list in one turn and clusters the result.
+# --------------------------------------------------------------------------
+
+
+def test_http_request_missing_args_refuses_without_noise(project):
+    """http_request with no url is a ToolRefused the model reads - not a
+    KeyError logged as an engine error (the log is for real faults)."""
+    engine = make_engine(project, FakeLLM())
+    ctx = WriteContext(store=engine.store, actor="worker#1", role="worker")
+    out = engine._run_tool(
+        ctx,
+        ToolCall(id="c1", name="http_request", arguments={"method": "GET"}),
+        wrapping=False,
+    )
+    assert "error" in out and "method and url" in out["error"]
+    n = engine.store.db.execute(
+        "SELECT COUNT(*) FROM activity WHERE kind='error'"
+    ).fetchone()[0]
+    assert n == 0
+
+
+def test_node_read_bad_id_refuses(project):
+    """A non-integer id is a readable refusal, not an int() crash."""
+    engine = make_engine(project, FakeLLM())
+    ctx = WriteContext(store=engine.store, actor="worker#1", role="worker")
+    out = engine._run_tool(
+        ctx,
+        ToolCall(id="c1", name="node_read", arguments={"id": "not-a-number"}),
+        wrapping=False,
+    )
+    assert "error" in out and "integer" in out["error"]
+
+
+def test_need_int_contract():
+    assert _need_int({"id": "5"}, "id") == 5
+    assert _need_int({}, "offset", default=0) == 0
+    with pytest.raises(ToolRefused):
+        _need_int({}, "id")
+    with pytest.raises(ToolRefused):
+        _need_int({"id": "x"}, "id")
+
+
+def test_cluster_probe_collapses_the_404_wall():
+    """A wall of identical 404s is one row with a count; the lone live path
+    leads (rarest cluster first); sample paths cap at five."""
+    hits = [{"path": f"p{i}", "status": 404, "len": 120, "id": i} for i in range(40)]
+    hits.append({"path": "admin", "status": 200, "len": 2000, "id": 99})
+    clusters = _cluster_probe(hits)
+    assert clusters[0]["status"] == 200 and clusters[0]["count"] == 1
+    wall = next(c for c in clusters if c["status"] == 404)
+    assert wall["count"] == 40
+    assert len(wall["paths"]) == 5  # sample bounded, not 40 lines
+
+
+def test_http_probe_sweeps_and_clusters(project):
+    """One call probes many paths through the scope gate, captures each, and
+    returns clusters by status - the live paths stand out from the wall."""
+
+    def handler(request):
+        p = request.url.path
+        if p == "/admin":
+            return httpx.Response(200, content=b"panel")
+        if p == "/api/users":
+            return httpx.Response(401, content=b"no")
+        return httpx.Response(404, content=b"nope")
+
+    engine = make_engine(project, FakeLLM(), handler=handler)
+    ctx = WriteContext(store=engine.store, actor="worker#1", role="worker")
+    out = engine._run_tool(
+        ctx,
+        ToolCall(
+            id="c1",
+            name="http_probe",
+            arguments={
+                "base": "https://acme.test",
+                "paths": ["admin", "api/users", "x", "y", "z"],
+            },
+        ),
+        wrapping=False,
+    )
+    assert out["probed"] == 5
+    assert sorted(c["status"] for c in out["clusters"]) == [200, 401, 404]
+    wall = next(c for c in out["clusters"] if c["status"] == 404)
+    assert wall["count"] == 3
+    # every hit is captured as traffic: a returned id pulls the body whole
+    an_id = out["clusters"][0]["paths"][0]["id"]
+    assert engine._traffic_get(an_id)["url"].startswith("https://acme.test/")
+
+
+def test_http_probe_needs_base_and_paths(project):
+    engine = make_engine(project, FakeLLM())
+    ctx = WriteContext(store=engine.store, actor="worker#1", role="worker")
+    out = engine._run_tool(
+        ctx,
+        ToolCall(id="c1", name="http_probe", arguments={"base": "https://acme.test"}),
+        wrapping=False,
+    )
+    assert "error" in out and "paths" in out["error"]
+
+
+def test_http_probe_closed_during_wrapup(project):
+    engine = make_engine(project, FakeLLM())
+    ctx = WriteContext(store=engine.store, actor="worker#1", role="worker")
+    out = engine._run_tool(
+        ctx,
+        ToolCall(
+            id="c1",
+            name="http_probe",
+            arguments={"base": "https://acme.test", "paths": ["a"]},
+        ),
+        wrapping=True,
+    )
+    assert "wrap-up" in out["error"]
+
+
+def _planner_client(exc):
+    class Client:
+        def chat(self, messages, tools=None, **kw):
+            raise exc
+
+        def close(self):
+            pass
+
+    return Client()
+
+
+def test_planner_transient_failure_defers_round(project):
+    """A transient model error (a 524) abandons the round but returns False:
+    the caller leaves the plan markers alone so the next tick retries, rather
+    than losing the strategy until a full patrol interval elapses."""
+    engine = make_engine(project, FakeLLM())
+    engine.planner_llm = _planner_client(LLMError("524: origin timeout"))
+    assert engine._planner_once() is False
+    rows = engine.store.db.execute(
+        "SELECT summary FROM activity WHERE kind='error'"
+    ).fetchall()
+    assert any("deferred" in r["summary"] for r in rows)
+
+
+def test_planner_quiet_round_counts_as_done(project):
+    """Silence is a valid plan: a round with nothing to add returns True."""
+    engine = make_engine(project, FakeLLM(planner=[]))
+    assert engine._planner_once() is True
+
+
+def test_planner_broken_plan_does_not_spin(project):
+    """A deterministic bug returns True - give up the round, do not retry-loop
+    a crash every tick."""
+    engine = make_engine(project, FakeLLM())
+    engine.planner_llm = _planner_client(ValueError("deterministic bug"))
+    assert engine._planner_once() is True

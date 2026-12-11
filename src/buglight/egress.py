@@ -322,6 +322,16 @@ class Egress:
         """``on_behalf_of`` attributes the row to an identity without using
         its credentials - the login flow's own request."""
         method = method.upper()
+        req_headers = dict(headers or {})
+        if isinstance(body, (dict, list)):
+            # a JSON API is the common case; the model names the body as an
+            # object and we serialize it, defaulting the content-type so the
+            # server parses it. Passing a dict straight to httpx is a crash.
+            import json
+
+            body = json.dumps(body)
+            if not any(k.lower() == "content-type" for k in req_headers):
+                req_headers["content-type"] = "application/json"
         if isinstance(body, str):
             body = body.encode("utf-8")  # tool calls arrive as JSON strings
         decision = decide(url, self.rules)
@@ -340,7 +350,6 @@ class Egress:
             if not leader:  # another caller is already fetching this exact GET
                 return self._cache_wait(key)
 
-        req_headers = dict(headers or {})
         fresh_login = False
         if ident is not None:
             if ident.kind == "form":

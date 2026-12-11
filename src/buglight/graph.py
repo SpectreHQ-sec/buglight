@@ -224,26 +224,40 @@ class Store:
         parent_id: int | None = None,
         data: dict | None = None,
     ) -> int:
-        """Register an asset observation. Dedup by (type, key); data merges."""
-        row = self.db.execute(
-            "SELECT id, data FROM asset WHERE type=? AND key=?", (type, key)
-        ).fetchone()
-        if row:
-            merged = {**json.loads(row["data"]), **(data or {})}
-            self.db.execute(
-                "UPDATE asset SET data=?, last_seen=?, "
-                "parent_id=COALESCE(?, parent_id) WHERE id=?",
-                (json.dumps(merged), _now(), parent_id, row["id"]),
+        """Register an asset observation. Dedup by (type, key); data merges.
+
+        A bad ``type`` (not an asset kind) or a ``parent_id`` that names no
+        asset is a refusal the model can act on, not a raw integrity crash."""
+        try:
+            row = self.db.execute(
+                "SELECT id, data FROM asset WHERE type=? AND key=?", (type, key)
+            ).fetchone()
+            if row:
+                merged = {**json.loads(row["data"]), **(data or {})}
+                self.db.execute(
+                    "UPDATE asset SET data=?, last_seen=?, "
+                    "parent_id=COALESCE(?, parent_id) WHERE id=?",
+                    (json.dumps(merged), _now(), parent_id, row["id"]),
+                )
+                self.db.commit()
+                return int(row["id"])
+            cur = self.db.execute(
+                "INSERT INTO asset (type, key, parent_id, data, first_seen, last_seen) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (type, key, parent_id, json.dumps(data or {}), _now(), _now()),
             )
             self.db.commit()
-            return int(row["id"])
-        cur = self.db.execute(
-            "INSERT INTO asset (type, key, parent_id, data, first_seen, last_seen) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (type, key, parent_id, json.dumps(data or {}), _now(), _now()),
-        )
-        self.db.commit()
-        return int(cur.lastrowid)
+            return int(cur.lastrowid)
+        except sqlite3.IntegrityError as exc:
+            msg = str(exc)
+            if "CHECK" in msg:
+                raise StoreError(
+                    f"asset type {type!r} is not a kind: use one of "
+                    "root_domain, subdomain, ip, service, app, endpoint"
+                ) from exc
+            raise StoreError(
+                f"parent_id {parent_id} names no asset" if parent_id else msg
+            ) from exc
 
     # ---------------------------------------------------------- exploration
 
@@ -358,6 +372,13 @@ class Store:
         """One consolidated observation. Delta only - checked against siblings."""
         if intent_id is not None:
             self._refuse_duplicate_fact(intent_id, summary)
+        missing = self._missing_nodes(
+            [i for i in (intent_id, *(parent_ids or [])) if i is not None]
+        )
+        if missing:
+            raise StoreError(
+                f"no such node: {missing} - check intent_id and parent_ids"
+            )
         fid = self.add_node(
             "fact",
             "confirmed",
@@ -373,9 +394,22 @@ class Store:
         for pid in parent_ids or []:
             self.add_edge(pid, fid, "derived_from")
         if asset_ids:
-            self.anchor(fid, asset_ids)
+            try:
+                self.anchor(fid, asset_ids)
+            except sqlite3.IntegrityError as exc:
+                raise StoreError(f"asset_ids {asset_ids}: no such asset") from exc
         self.db.commit()
         return fid
+
+    def _missing_nodes(self, ids: list[int]) -> list[int]:
+        """Node ids with no row - checked before an edge references them so a
+        bad id is a refusal, not a foreign-key crash mid-write."""
+        missing = []
+        for nid in ids:
+            row = self.db.execute("SELECT 1 FROM node WHERE id=?", (nid,)).fetchone()
+            if row is None:
+                missing.append(nid)
+        return missing
 
     def _refuse_duplicate_fact(self, intent_id: int, summary: str) -> None:
         rows = self.db.execute(

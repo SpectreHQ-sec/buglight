@@ -266,3 +266,24 @@ def test_digest_migration_grows_old_stores_in_place(tmp_path):
         assert {"idx_node_kind", "idx_edge_src", "node_content_touch"} <= names
     finally:
         s.close()
+
+
+def test_asset_upsert_bad_type_refuses(store):
+    """A type that is not an asset kind is a refusal the model can act on -
+    the valid kinds are named - not a raw CHECK-constraint crash."""
+    with pytest.raises(StoreError, match="not a kind"):
+        store.asset_upsert("whatever", "x")
+
+
+def test_asset_upsert_unknown_parent_refuses(store):
+    """A parent_id that names no asset is a readable refusal, not a bare
+    foreign-key IntegrityError."""
+    with pytest.raises(StoreError, match="parent_id 999 names no asset"):
+        store.asset_upsert("endpoint", "GET /x", parent_id=999)
+
+
+def test_record_fact_unknown_intent_refuses(store):
+    """A fact anchored to a node that does not exist is refused up front -
+    the id is named - so no half-written orphan fact and no FK crash."""
+    with pytest.raises(StoreError, match="no such node"):
+        store.record_fact(999, "something observed")

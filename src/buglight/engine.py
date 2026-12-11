@@ -54,6 +54,7 @@ RESULT_LIMIT = 10_000
 # blackholed resolver must grind one turn, never hang the worker thread.
 DNS_BATCH_MAX = 100
 DNS_DEADLINE = 20.0  # seconds for the whole batch; unfinished names read null
+PROBE_BATCH_MAX = 50  # paths per http_probe call: a sweep, not a flood
 # Consecutive failed http_request probes in one intent before the engine
 # injects prompts.DEAD_PROBES: a mechanical backstop under the prompt, so a
 # model that keeps guessing dead hosts cannot grind to the turn cap.
@@ -277,9 +278,11 @@ class Engine:
             # the patrol round is the stall backstop: a wrong "nothing worth
             # adding" verdict with an empty frontier must not idle the tour
             # forever - time forces another look even when nothing changed
-            self._planner_once()
-            self._last_plan_seen = self._activity_head()
-            self._last_plan_at = time.monotonic()
+            if self._planner_once():
+                self._last_plan_seen = self._activity_head()
+                self._last_plan_at = time.monotonic()
+            # a deferred (transient-failure) round leaves the markers alone so
+            # the next tick retries it rather than idling until patrol
 
     def _all_settled(self) -> bool:
         """Wrap-up is over when no claim is held and no intent runs: what the
@@ -307,7 +310,13 @@ class Engine:
             shut.discard("retest_verdict")
         return shut
 
-    def _planner_once(self) -> None:
+    def _planner_once(self) -> bool:
+        """Run one planner round. Returns True when the round ran (quiet or
+        not) so the caller advances the plan markers; False when a transient
+        model failure abandoned it - the round is not counted as done, so the
+        next loop tick retries it instead of waiting a full patrol interval
+        for the strategy to come back. A deterministic bug returns True: a
+        broken plan must not spin the engine."""
         ctx = WriteContext(
             store=self.store,
             actor="planner",
@@ -335,15 +344,21 @@ class Engine:
                     intent_id=None,
                     messages=messages,
                     tools=specs_for("planner", hidden=self._shut_doors()),
+                    attempts=5,
                 )
                 if not reply.tool_calls:
-                    return  # quiet mode: nothing worth adding
+                    return True  # quiet mode: nothing worth adding is a real plan
                 messages.append(_assistant_msg(reply))
                 for tc in reply.tool_calls:
                     result = self._run_tool(ctx, tc, wrapping=False)
                     messages.append(_tool_msg(tc.id, result, tc.name))
+            return True
+        except LLMError as exc:  # transient: the strategy must come back soon
+            self._log("error", f"planner round deferred (transient): {exc}")
+            return False
         except Exception as exc:  # a broken plan must not kill the engine
             self._log("error", f"planner failed: {exc}")
+            return True
 
     # ----------------------------------------------------------------- worker
 
@@ -591,6 +606,7 @@ class Engine:
         try:
             if tc.name in (
                 "http_request",
+                "http_probe",
                 "dns_resolve",
                 "crypto",
                 "graph_brief",
@@ -613,6 +629,8 @@ class Engine:
                     "error": "wrap-up: exploration is closed - record "
                     "findings/coverage and settle the intent"
                 }
+            if not args.get("method") or not args.get("url"):
+                raise ToolRefused("http_request needs method and url")
             cap = self.egress.send(
                 args["method"],
                 args["url"],
@@ -627,6 +645,13 @@ class Engine:
             return self._cut_at_birth(
                 exchange_digest(cap, redact=bool(args.get("identity")))
             )
+        if tc.name == "http_probe":
+            if wrapping:
+                return {
+                    "error": "wrap-up: exploration is closed - record "
+                    "findings/coverage and settle the intent"
+                }
+            return self._http_probe(ctx, args)
         if tc.name == "dns_resolve":
             return self._dns_resolve(args.get("hosts"))
         if tc.name == "crypto":
@@ -636,9 +661,11 @@ class Engine:
                 self.store, name=self.project.name, brief=True, baseline=ctx.opening
             )
         if tc.name == "traffic_get":
-            return self._traffic_get(int(args["id"]), int(args.get("offset") or 0))
+            return self._traffic_get(
+                _need_int(args, "id"), _need_int(args, "offset", default=0)
+            )
         if tc.name == "node_read":
-            return queries.node_detail(self.store, int(args["id"]))
+            return queries.node_detail(self.store, _need_int(args, "id"))
         raise AssertionError("unreachable")
 
     def _dns_resolve(self, hosts: Any) -> dict:
@@ -687,6 +714,47 @@ class Engine:
                     fut.cancel()
             pool.shutdown(wait=False)
         return {"resolved": resolved, "refused": refused}
+
+    def _http_probe(self, ctx: WriteContext, args: dict) -> dict:
+        """Sweep many paths under one base in a single turn - the batch filter
+        before hand-crafting requests. Each base+path is one captured request
+        through the same scope gate as http_request; the reply clusters by
+        status and size bucket so a wall of 404s collapses to one line and the
+        live paths stand out. Bounded to PROBE_BATCH_MAX: a sweep, not a flood.
+        traffic_get on a returned id pulls any one body whole."""
+        base = args.get("base")
+        paths = args.get("paths")
+        if not base or not isinstance(paths, list) or not paths:
+            raise ToolRefused("http_probe needs base and a non-empty paths list")
+        method = str(args.get("method") or "GET").upper()
+        seen: list[str] = []
+        for p in paths:
+            p = str(p).strip()
+            if p and p not in seen:
+                seen.append(p)
+        hits: list[dict] = []
+        refused: dict[str, str] = {}
+        for p in seen[:PROBE_BATCH_MAX]:
+            url = base.rstrip("/") + "/" + p.lstrip("/")
+            try:
+                cap = self.egress.send(
+                    method, url, actor=ctx.actor, intent_id=ctx.intent_id
+                )
+            except (ScopeViolation, IdentityUnknown, OSError) as exc:
+                refused[p] = str(exc)
+                continue
+            hits.append(
+                {
+                    "path": p,
+                    "status": cap.status,
+                    "len": len(cap.body),
+                    "id": cap.traffic_id,
+                }
+            )
+        out: dict[str, Any] = {"probed": len(hits), "clusters": _cluster_probe(hits)}
+        if refused:
+            out["refused"] = refused
+        return out
 
     def _cut_at_birth(self, digest: dict) -> dict:
         """The optional local filter cuts noise from a fresh exchange - at
@@ -888,6 +956,50 @@ class _FakeCall:
         self.id = ""
         self.name = name
         self.arguments = arguments
+
+
+def _probe_bucket(n: int) -> str:
+    """Coarse size bucket so near-identical responses (a 404 page, a login
+    wall) cluster together instead of each reading as its own line."""
+    if n < 512:
+        return "<0.5k"
+    if n < 4096:
+        return "0.5-4k"
+    if n < 32768:
+        return "4-32k"
+    return ">32k"
+
+
+def _cluster_probe(hits: list[dict]) -> list[dict]:
+    """Group probe hits by (status, size bucket): a wall of identical 404s
+    becomes one row with a count, the few live paths stand out. Rarer
+    clusters first - a singleton 200 among 404s is usually the find. Up to
+    five sample paths (with traffic ids) per cluster."""
+    clusters: dict[tuple[int, str], dict] = {}
+    for h in hits:
+        key = (h["status"], _probe_bucket(h["len"]))
+        c = clusters.get(key)
+        if c is None:
+            c = {"status": h["status"], "size": key[1], "count": 0, "paths": []}
+            clusters[key] = c
+        c["count"] += 1
+        if len(c["paths"]) < 5:
+            c["paths"].append({"path": h["path"], "id": h["id"]})
+    return sorted(clusters.values(), key=lambda c: c["count"])
+
+
+def _need_int(args: dict, name: str, *, default: int | None = None) -> int:
+    """A required integer tool argument. A missing or unparseable value is a
+    ToolRefused the model reads, not a KeyError/int() crash logged as noise."""
+    raw = args.get(name)
+    if raw is None or raw == "":
+        if default is not None:
+            return default
+        raise ToolRefused(f"{name} is required (an integer)")
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        raise ToolRefused(f"{name} must be an integer, got {raw!r}") from None
 
 
 def _assistant_msg(reply) -> dict:
