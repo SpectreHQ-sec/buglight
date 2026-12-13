@@ -241,7 +241,8 @@ talks to it; the CLI talks to the same store directly. Tools the agents get:
 | `finding_report` | finding | adversarial gate in the prompt, evidence required |
 | `finding_update` | finding | extend evidence, never fork |
 | `coverage_record` | coverage | negatives count; discovery artifact when claiming exhausted |
-| `intent_add` | intent | planner only; max 4 per round, one batch |
+| `intent_add` | intent | planner only; max 4 per round, one batch; a stub summary is refused |
+| `intent_withdraw` | intent | planner only; retracts an unclaimed intent (-> `deleted`); a claimed or settled one is refused |
 | `goal_prove` | goal | evidence-backed; last met goal closes the run |
 | `hint_add` | hint | the human's steer |
 | `finding_triage` | finding | operator only - the human axis (confirmed/dismissed) |
