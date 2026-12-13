@@ -204,6 +204,13 @@ the response by definition, so the capture *is* the record. An optional
 `buglight proxy` (for browser-driven traffic) exists on the side, not in the
 core loop.
 
+- **The transport wears a browser.** The real client is httpx over
+  curl_cffi (libcurl-impersonate), so every request carries a current Chrome
+  TLS/HTTP2 fingerprint - a plain httpx handshake is fingerprinted and blocked
+  by Cloudflare-class bot management before a single header is read. It is the
+  only transport a real run uses; tests inject their own. The scope gate still
+  runs on the URL first, and a proxy is a transport hop inside this client, not
+  a consent change. See `impersonate.py`.
 - **Scope is the consent.** `scope.toml` excludes → refused. Includes → no
   further permission, no per-action approval.
 - **Pacing** lives in the same place: per-host token bucket, jitter, in-flight

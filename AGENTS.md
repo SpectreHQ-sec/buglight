@@ -95,9 +95,12 @@ this file is *how* we write it down.
 - Errors that are "the discipline said no" are `ToolRefused` with a message
   that says **why** - the refusal text is read by agents and humans.
 - Standard library first; runtime dependencies are `httpx` (the one door
-  out) and `cryptography` (interactsh event envelopes are RSA-OAEP + AES-CTR
-  and stdlib has no AES - the reason this dep exists at all), plus the
-  `serve` extra. A new dependency needs a reason in the commit message.
+  out), `cryptography` (interactsh event envelopes are RSA-OAEP + AES-CTR
+  and stdlib has no AES - the reason this dep exists at all), and `curl_cffi`
+  (libcurl-impersonate: the real egress transport, so every request carries a
+  Chrome TLS/HTTP2 fingerprint - a plain httpx handshake is fingerprinted and
+  blocked by Cloudflare-class bot management before any header is read), plus
+  the `serve` extra. A new dependency needs a reason in the commit message.
 
 ## Concurrency and the store
 
