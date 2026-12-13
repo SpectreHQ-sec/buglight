@@ -119,6 +119,21 @@ def test_negative_result_recorded(store):
         store.record_coverage("/api/users", "sqli", "ruled_out")
 
 
+def test_coverage_bad_outcome_is_a_named_refusal(store):
+    # A value outside the enum is a refusal naming the choices, never a raw
+    # "CHECK constraint failed" the model has to decode.
+    with pytest.raises(StoreError, match="outcome must be one of"):
+        store.record_coverage("/api/users", "sqli", "inconclusive")
+
+
+def test_coverage_bad_reference_is_a_named_refusal(store):
+    # A dangling intent/asset id is a refusal, not a foreign-key crash.
+    with pytest.raises(StoreError, match="no intent #999"):
+        store.record_coverage("/api/users", "xss", "needs_follow_up", intent_id=999)
+    with pytest.raises(StoreError, match="no such asset"):
+        store.record_coverage("/api/users", "xss", "needs_follow_up", asset_id=999)
+
+
 def test_lineage(store):
     f = store.record_fact(None, "site runs nginx")
     i = store.add_node("intent", "open", {"summary": "probe nginx misconfig"})
