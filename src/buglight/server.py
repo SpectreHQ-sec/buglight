@@ -63,6 +63,7 @@ class ProjectConfigIn(BaseModel):
     mailboxes: list[str] = []
     oast: list[str] = []
     egress_headers: dict[str, str] = {}
+    proxy: str = ""  # nick into the global [proxy.*]; "" = direct egress
 
 
 class EngineIn(BaseModel):
@@ -368,10 +369,12 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
             "mailboxes": sorted(access.mailboxes),
             "oast": sorted(access.oast),
             "egress_headers": access.egress_headers,
+            "proxy": access.egress_proxy,
             "roster": {
                 "identities": sorted(ws.identities),
                 "mailboxes": sorted(ws.mailboxes),
                 "oast": sorted(ws.oast),
+                "proxies": sorted(ws.proxies),
             },
         }
 
@@ -389,6 +392,7 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
             mailboxes=frozenset(body.mailboxes),
             oast=frozenset(body.oast),
             egress_headers=dict(body.egress_headers),
+            egress_proxy=body.proxy,
         )
         try:
             config_mod.save(access)
@@ -442,6 +446,7 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
             blob_dir=proj.blobs_path,
             identities=cfg.identities,
             extra_headers=cfg.egress_headers,
+            proxy=cfg.egress_proxy_url,
         )
         engine = Engine(
             proj,

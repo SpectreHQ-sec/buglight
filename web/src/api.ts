@@ -270,7 +270,8 @@ export interface ProjectConfig {
   mailboxes: string[];
   oast: string[];
   egress_headers: Record<string, string>;
-  roster: { identities: string[]; mailboxes: string[]; oast: string[] };
+  proxy: string;
+  roster: { identities: string[]; mailboxes: string[]; oast: string[]; proxies: string[] };
 }
 
 export interface EngineStatus {

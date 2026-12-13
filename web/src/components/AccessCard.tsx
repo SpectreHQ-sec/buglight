@@ -100,6 +100,7 @@ export default function AccessCard({ project }: { project: string }) {
         identities: cfg.identities,
         mailboxes: cfg.mailboxes,
         oast: cfg.oast,
+        proxy: cfg.proxy,
         egress_headers: Object.fromEntries(rows.map((r) => [r.name.trim(), r.value])),
       });
       setSaved(true);
@@ -130,6 +131,32 @@ export default function AccessCard({ project }: { project: string }) {
                 />
               ))}
             </div>
+
+            <div className="pick-title" style={{ marginTop: 16 }}>egress proxy</div>
+            {(() => {
+              const opts = Array.from(
+                new Set([...cfg.roster.proxies, ...(cfg.proxy ? [cfg.proxy] : [])]),
+              ).sort();
+              return (
+                <div className="kv-row">
+                  <select
+                    value={cfg.proxy}
+                    onChange={(e) => touch({ proxy: e.target.value })}
+                  >
+                    <option value="">direct (no proxy)</option>
+                    {opts.map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                        {!cfg.roster.proxies.includes(n) ? " (not in the global config)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="dim">
+                    the target's traffic rides through this; scope still gates what is sent
+                  </span>
+                </div>
+              );
+            })()}
 
             <div className="pick-title" style={{ marginTop: 16 }}>egress headers</div>
             {rows.map((r, i) => (

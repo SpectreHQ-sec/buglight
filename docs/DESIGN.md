@@ -9,7 +9,7 @@ this repository - modules, schema, engine loop, tool surface.
 ```
 ~/.config/buglight/config.toml        global: [workspace], roster [llm.*], accounts (0600)
 ~/bugbounty/<name>/                   one project = one folder
-  config/config.toml                  [access] lists + egress headers (no secrets)
+  config/config.toml                  [access] lists + egress headers/proxy (no secrets)
   config/scope.toml                   what may be touched; the consent
   config/run.toml                     engine dial: models per role, workers, noise, budgets
   data/db.sqlite                      the whole store (this schema)
@@ -32,12 +32,18 @@ Config is split by owner. The global file holds every definition and secret,
 shared by every engagement: `[workspace]` (the project root - the one thing that
 cannot live in a project, since it is how projects are found), the model roster
 `[llm.<nick>]` (provider, model, base_url, api_key), and the accounts -
-`[identity.<nick>]` (passwords), `[mailbox.<nick>]` (IMAP, passwords) and
-`[oast.<nick>]` (tokens). A credential is pasted once, not per program. The
+`[identity.<nick>]` (passwords), `[mailbox.<nick>]` (IMAP, passwords),
+`[oast.<nick>]` (tokens) and `[proxy.<nick>]` (an egress proxy url, which may
+embed credentials). A credential is pasted once, not per program. The
 project's own `config/config.toml` holds *no credential*: an `[access]` section
 lists, by nick, what this engagement may use (`identities`, `mailboxes`, `oast`),
-plus `[egress.headers]` (not a secret). Which models run is a dial, not an
-account, so it lives in `run.toml`, not here. Access is deny-by-default - a kind
+plus `[egress.headers]` and `[egress] proxy` (a nick into the global
+`[proxy.*]`; the target's traffic rides through it, for a WAF that blocks
+datacenter IPs). A proxy is a transport hop, not a consent change - the scope
+gate still runs on every URL before anything reaches it; and an undefined proxy
+nick is a hard error, never a silent fall-back to direct (which would leak the
+host's real IP). None of these is a secret in the project file. Which models run
+is a dial, not an account, so it lives in `run.toml`, not here. Access is deny-by-default - a kind
 `[access]` does not list is a
 kind the project may not use - and the effective config a tool sees is the
 *intersection* of the global accounts with the access-lists, so a reference to

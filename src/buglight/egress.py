@@ -282,14 +282,22 @@ class Egress:
         sleep=None,
         identities: dict[str, Identity] | None = None,
         extra_headers: dict[str, str] | None = None,
+        proxy: str | None = None,
     ):
         self.store = store
         self.rules = rules
         self.governor = governor or Governor(profile, sleep=sleep)
         self.blob_dir = Path(blob_dir) if blob_dir else None
         self._sleep = sleep or time.sleep
+        # A proxy is a transport hop for the one client, not a scope change:
+        # the scope gate still runs on the URL before anything is sent. When a
+        # test injects its own transport, that wins (proxy and transport cannot
+        # both drive one client).
         self._client = httpx.Client(
-            transport=transport, verify=verify, follow_redirects=False
+            transport=transport,
+            proxy=(proxy or None) if transport is None else None,
+            verify=verify,
+            follow_redirects=False,
         )
         self.vault = IdentityVault(identities)
         # operator's voice on the wire: researcher identification some
