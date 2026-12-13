@@ -45,6 +45,12 @@ ours are `node`/`edge`/`anchor`/`coverage` and "buglight").
   waste this prevents. Backstop: after `PROBE_FAIL_NUDGE` probes in a row that
   never reach the wire, the engine injects `DEAD_PROBES` once and logs the
   steer, so a sweep cannot grind to the turn cap one dead guess at a time.
+  **Passive source first:** `ct_subdomains` (crt.sh) turns an in-scope domain
+  into a candidate list before any active probe - the destination is fixed in
+  code (not the scope-gated egress, like OAST's own server), the query domain is
+  scope-checked (a `*.x` wildcard lets the apex through to find its subdomains),
+  and only parsed names return, so the recon source is never a path the agent
+  can redirect or exfiltrate through.
 - **Crypto is compute the worker can run, not maths it must fake.** A target
   that gates on a signed client attestation, DPoP proof, proof-of-possession or
   an encrypted (JWE) request object is unreachable by a model signing by hand.

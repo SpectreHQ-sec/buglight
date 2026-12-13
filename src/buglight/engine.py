@@ -32,7 +32,7 @@ from concurrent.futures import TimeoutError as FuturesTimeout
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from . import crypto, prompts, queries, untrusted
+from . import crypto, ct, prompts, queries, untrusted
 from .compactor import Compactor
 from .egress import BODY_LIMIT, Egress, IdentityUnknown, ScopeViolation, exchange_digest
 from .graph import Store
@@ -608,6 +608,7 @@ class Engine:
                 "http_request",
                 "http_probe",
                 "dns_resolve",
+                "ct_subdomains",
                 "crypto",
                 "graph_brief",
                 "traffic_get",
@@ -654,6 +655,8 @@ class Engine:
             return self._http_probe(ctx, args)
         if tc.name == "dns_resolve":
             return self._dns_resolve(args.get("hosts"))
+        if tc.name == "ct_subdomains":
+            return self._ct_subdomains(args.get("domain"))
         if tc.name == "crypto":
             return crypto.run(args)
         if tc.name == "graph_brief":
@@ -714,6 +717,38 @@ class Engine:
                     fut.cancel()
             pool.shutdown(wait=False)
         return {"resolved": resolved, "refused": refused}
+
+    def _ct_subdomains(self, domain: Any) -> dict:
+        """Passive subdomain discovery from CT logs. Scope is consent even for
+        a lookup: the domain is enumerated only if it, or its subdomains, are
+        in scope - so the one thing that leaves is a domain the engagement
+        already covers, never an arbitrary string to an arbitrary host (the
+        destination is fixed in ``ct.py``, no argument reaches it). A `*.x`
+        wildcard consents to subdomains, not the apex, yet querying the apex is
+        how CT finds them - so a synthetic subdomain settles the check.
+        Returned names are flagged in/out of scope so the model knows which it
+        may then probe; discovery is triage, not evidence, and nothing here is
+        captured. A dead CT source is an empty list, never a crash."""
+        dom = str(domain or "").strip().strip(".").lower()
+        if not dom:
+            return {"error": "domain is required"}
+        rules = self.egress.rules
+        covered = (
+            decide(dom, rules).in_scope or decide(f"_ct-probe.{dom}", rules).in_scope
+        )
+        if not covered:
+            raise ToolRefused(
+                f"{dom}: neither it nor its subdomains are in scope - not enumerated"
+            )
+        found = ct.subdomains(dom)
+        hosts = [
+            {"host": h, "in_scope": decide(h, self.egress.rules).in_scope}
+            for h in found
+        ]
+        out: dict[str, Any] = {"domain": dom, "subdomains": hosts}
+        if not hosts:
+            out["note"] = "no CT records (the source may be unavailable)"
+        return out
 
     def _http_probe(self, ctx: WriteContext, args: dict) -> dict:
         """Sweep many paths under one base in a single turn - the batch filter
