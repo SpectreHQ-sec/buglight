@@ -98,10 +98,11 @@ def test_specs_only_show_what_the_role_may_do():
     planner = {t["function"]["name"] for t in specs_for("planner")}
     assert "intent_add" not in worker and "intent_add" in planner
     assert "finding_report" in worker
-    # planner-only: intent generation + goal proving; worker-only: delivering
-    # a checked retest verdict. Everything else is shared.
+    # planner-only: intent generation (add + withdraw) and goal proving;
+    # worker-only: delivering a checked retest verdict. Everything else shared.
     assert (
-        worker - {"retest_verdict"} | {"intent_add", "goal_add", "goal_prove"}
+        worker - {"retest_verdict"}
+        | {"intent_add", "intent_withdraw", "goal_add", "goal_prove"}
         == planner
     )
 
@@ -171,6 +172,37 @@ def test_settle_done_needs_a_record_behind_the_claim(store):
     )
     out = call(w, "intent_settle", {"state": "done"})
     assert out["state"] == "done"
+
+
+def test_intent_add_refuses_a_stub_summary(store):
+    # The planner's "placeholder" slip never enters the frontier.
+    with pytest.raises(ToolRefused, match="real summary"):
+        call(ctx(store, "planner"), "intent_add", {"summary": "placeholder"})
+    with pytest.raises(ToolRefused, match="real summary"):
+        call(ctx(store, "planner"), "intent_add", {"summary": "   "})
+
+
+def test_planner_withdraws_its_own_mis_created_intent(store):
+    iid = call(ctx(store, "planner"), "intent_add", {"summary": "probe z"})["id"]
+    out = call(ctx(store, "planner"), "intent_withdraw", {"intent_id": iid})
+    assert out["state"] == "deleted"
+    # it drops out of the frontier: nothing left to claim
+    assert store.claim_intent("worker#1") is None
+
+
+def test_worker_may_not_withdraw_intents(store):
+    iid = call(ctx(store, "planner"), "intent_add", {"summary": "probe w"})["id"]
+    with pytest.raises(ToolRefused, match="may not call"):
+        call(ctx(store), "intent_withdraw", {"intent_id": iid})
+
+
+def test_withdraw_refuses_a_claimed_or_missing_intent(store):
+    iid = call(ctx(store, "planner"), "intent_add", {"summary": "probe v"})["id"]
+    store.claim_intent("worker#1")  # a worker now holds the lease
+    with pytest.raises(ToolRefused, match="claimed by a worker"):
+        call(ctx(store, "planner"), "intent_withdraw", {"intent_id": iid})
+    with pytest.raises(ToolRefused, match="no intent #999"):
+        call(ctx(store, "planner"), "intent_withdraw", {"intent_id": 999})
 
 
 def test_settle_exhausted_needs_a_reason(store):
