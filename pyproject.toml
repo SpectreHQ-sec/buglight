@@ -40,7 +40,11 @@ classifiers = [
     "Typing :: Typed",
 ]
 dynamic = ["version"]
-dependencies = ["httpx>=0.27", "cryptography>=42"]
+# curl_cffi (libcurl-impersonate) is the egress transport: it gives every
+# request a real Chrome TLS/HTTP2 fingerprint, without which Cloudflare-class
+# bot management blocks a plain httpx client on sight. Ships cp310-abi3 wheels
+# (works on 3.14, no source build). See impersonate.py.
+dependencies = ["httpx>=0.27", "cryptography>=42", "curl_cffi>=0.7"]
 
 [project.optional-dependencies]
 serve = [

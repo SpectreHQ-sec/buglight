@@ -41,6 +41,7 @@ import httpx
 
 from .config import Identity
 from .graph import Store
+from .impersonate import ImpersonateTransport
 from .scope import Rule, decide
 
 # Header values that must never be stored as-is: they are credentials.
@@ -289,14 +290,13 @@ class Egress:
         self.governor = governor or Governor(profile, sleep=sleep)
         self.blob_dir = Path(blob_dir) if blob_dir else None
         self._sleep = sleep or time.sleep
-        # A proxy is a transport hop for the one client, not a scope change:
-        # the scope gate still runs on the URL before anything is sent. When a
-        # test injects its own transport, that wins (proxy and transport cannot
-        # both drive one client).
+        # Every real request wears a Chrome TLS/HTTP2 fingerprint via
+        # ImpersonateTransport (see impersonate.py) - the only transport a real
+        # run uses. A test injects its own, which wins and keeps the suite off
+        # the network. The proxy is a transport hop, not a scope change (the
+        # gate still runs on the URL first) and is handled inside the transport.
         self._client = httpx.Client(
-            transport=transport,
-            proxy=(proxy or None) if transport is None else None,
-            verify=verify,
+            transport=transport or ImpersonateTransport(proxy=proxy, verify=verify),
             follow_redirects=False,
         )
         self.vault = IdentityVault(identities)
