@@ -45,6 +45,17 @@ def _wal(conn: sqlite3.Connection) -> None:
 # mid-intent does not wedge the direction: the sweeper reopens it.
 CLAIM_TTL_SECONDS = 90
 
+# The outcomes coverage may carry - mirrors the CHECK in schema.sql. Kept here
+# so a bad value is a named refusal the model can correct from, not a raw
+# "CHECK constraint failed" that costs it a turn to decode.
+COVERAGE_OUTCOMES = (
+    "reported",
+    "no_issue_found",
+    "ruled_out",
+    "not_applicable",
+    "needs_follow_up",
+)
+
 
 class StoreError(RuntimeError):
     """A write refused by the store's discipline."""
@@ -669,6 +680,12 @@ class Store:
         enumeration itself (wordlist run, method matrix, parameter sources,
         nested paths, docs/JS review); without one the claim is refused.
         An un-enumerated space is never exhausted."""
+        if outcome not in COVERAGE_OUTCOMES:
+            raise StoreError(
+                f"outcome must be one of {'|'.join(COVERAGE_OUTCOMES)}; got {outcome!r}"
+            )
+        if intent_id is not None and self._missing_nodes([intent_id]):
+            raise StoreError(f"no intent #{intent_id}")
         if outcome == "no_issue_found" and not evidence:
             raise StoreError("no_issue_found needs evidence: what was tested")
         if outcome in ("ruled_out", "not_applicable") and not reason:
@@ -688,21 +705,25 @@ class Store:
                     "parameter sources, nested paths, docs/JS review)"
                 )
             discovery = {**(discovery or {}), "artifact": steps, "exhausted": True}
-        cur = self.db.execute(
-            "INSERT INTO coverage (surface, asset_id, risk_area, outcome, evidence, "
-            "reason, discovery, intent_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-            (
-                surface,
-                asset_id,
-                risk_area,
-                outcome,
-                evidence or None,
-                reason or None,
-                json.dumps(discovery) if discovery else None,
-                intent_id,
-                _now(),
-            ),
-        )
+        try:
+            cur = self.db.execute(
+                "INSERT INTO coverage (surface, asset_id, risk_area, outcome, "
+                "evidence, reason, discovery, intent_id, created_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
+                (
+                    surface,
+                    asset_id,
+                    risk_area,
+                    outcome,
+                    evidence or None,
+                    reason or None,
+                    json.dumps(discovery) if discovery else None,
+                    intent_id,
+                    _now(),
+                ),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise StoreError(f"asset_id {asset_id}: no such asset") from exc
         self.db.commit()
         return int(cur.lastrowid)
 
