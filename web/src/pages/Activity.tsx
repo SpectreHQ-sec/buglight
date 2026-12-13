@@ -39,22 +39,33 @@ export default function Activity() {
     if (!project) return;
     seen.current = new Set();
     setRows([]);
+    let close: (() => void) | null = null;
+    let cancelled = false;
+    // Load the latest page first, then tail only what is newer than it. The
+    // SSE must start at the highest id we already have - otherwise it replays
+    // the whole history (id > 0) and the page thrashes for minutes.
     api.activity(project, 100)
       .then((initial) => {
+        if (cancelled) return;
         for (const r of initial) seen.current.add(r.id);
+        const maxId = initial.reduce((m, r) => Math.max(m, r.id), 0);
         setRows(initial.reverse());
+        close = subscribeActivity(
+          project,
+          (row) => {
+            if (seen.current.has(row.id)) return;
+            seen.current.add(row.id);
+            setRows((prev) => [...prev.slice(-400), row]);
+          },
+          () => setLive(false),
+          maxId,
+        );
       })
       .catch(console.error);
-    const close = subscribeActivity(
-      project,
-      (row) => {
-        if (seen.current.has(row.id)) return;
-        seen.current.add(row.id);
-        setRows((prev) => [...prev.slice(-400), row]);
-      },
-      () => setLive(false),
-    );
-    return close;
+    return () => {
+      cancelled = true;
+      close?.();
+    };
   }, [project]);
 
   const select = (id: number | null) => {

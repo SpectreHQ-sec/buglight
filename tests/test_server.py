@@ -492,3 +492,22 @@ def test_engine_start_uses_and_saves_the_dial(client, tmp_path, monkeypatch):
     client.post("/api/projects/acme/engine/stop")
     s = client.get("/api/projects/acme/run-config").json()["settings"]
     assert (s["planner"], s["noise"]) == ("cheap", "stealth")
+
+
+def test_events_start_tails_from_now_not_from_the_whole_history(tmp_path):
+    """The SSE activity tail with no cursor (after=0) starts at the newest id,
+    so opening the page does not replay the entire log 50 rows at a time; an
+    explicit cursor is honored verbatim."""
+    from buglight.server import _events_start
+
+    proj = project_mod.init_project("tail", tmp_path)
+    with proj.store() as s:
+        assert _events_start(s, 0) == 0  # empty log: nothing to replay
+        for i in range(1, 6):
+            s.db.execute(
+                "INSERT INTO activity (actor, kind, summary) VALUES (?, ?, ?)",
+                ("cli", "decision", f"row {i}"),
+            )
+        s.db.commit()
+        assert _events_start(s, 0) == 5  # no cursor -> tail from the newest id
+        assert _events_start(s, 2) == 2  # explicit cursor passed through
