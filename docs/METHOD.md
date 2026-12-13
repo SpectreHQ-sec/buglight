@@ -9,7 +9,15 @@ ours are `node`/`edge`/`anchor`/`coverage` and "buglight").
 ## 1. Planner discipline (carry, trimmed)
 
 - **Sole intent generator.** Workers never spawn work. A clue beyond an intent's
-  reach becomes a fact-note for the planner, not a side quest.
+  reach becomes a fact-note for the planner, not a side quest. The planner is
+  also the only retractor: `intent_withdraw` moves an intent it created in error
+  to `deleted` (the frontier and cold-digest filter it out), fenced like settle
+  so only an *unclaimed* intent withdraws - a claimed one is the worker's story.
+- **Admission refuses a stub.** `intent_add` rejects a summary that carries no
+  work (blank or a filler like "placeholder"/"tbd") before it enters the
+  frontier, so a planner slip never becomes a dead intent a worker must claim to
+  clear. *(Pairs with the hypothesis duplicate-block below - both are admission
+  gates on intent generation.)*
 - **Hard floor:** goal unmet + zero open/running intents ⇒ this round produces at
   least one intent. A round with zero intents is valid *only* with a stated reason
   (all directions exhausted / waiting on a dependency).
