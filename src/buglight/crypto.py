@@ -18,6 +18,11 @@ tools: the schema cost is paid once, the roster stays O(1).
 
 Built on `cryptography` (already a dependency for the OAST envelopes), using
 the hazmat primitives only - no new runtime dependency, no JWT library.
+
+secp256k1/Ethereum ops (keygen, eth_sign/EIP-191, eth_sign_typed/EIP-712,
+eth_recover) live in `eth.py`: keccak256 and the curve maths are pure stdlib,
+because `cryptography` has no keccak and yields no recovery id (v), and the
+canonical eth-account does not run on current Python.
 """
 
 from __future__ import annotations
@@ -340,6 +345,10 @@ def _keygen(args: dict) -> dict:
         key = rsa.generate_private_key(public_exponent=65537, key_size=int(kind[3:]))
     elif kind == "ed25519":
         key = ed25519.Ed25519PrivateKey.generate()
+    elif kind == "secp256k1":
+        from . import eth
+
+        return eth.keygen()  # eth-style: private_key, public_key, address
     else:
         raise ToolRefused(f"unknown key kind {kind!r}")
     return {
@@ -663,6 +672,63 @@ def _digest(op: str, args: dict) -> dict:
     return {"hex": d.hexdigest(), "b64url": _b64u_encode(d.digest())}
 
 
+# ----------------------------------------------------------- ethereum ops
+
+
+def _hexbytes(h: str) -> bytes:
+    raw = h[2:] if h.lower().startswith("0x") else h
+    try:
+        return bytes.fromhex(raw)
+    except ValueError as exc:
+        raise ToolRefused(f"not valid hex: {exc}") from exc
+
+
+def _eth_message(args: dict) -> bytes:
+    if isinstance(args.get("message"), str):
+        return args["message"].encode()
+    if isinstance(args.get("message_hex"), str):
+        return _hexbytes(args["message_hex"])
+    raise ToolRefused("need 'message' (text) or 'message_hex'")
+
+
+def _eth_sign(args: dict) -> dict:
+    from . import eth
+
+    key = args.get("key")
+    if not isinstance(key, str):
+        raise ToolRefused("eth_sign needs 'key' (hex private key)")
+    return eth.personal_sign(key, _eth_message(args))
+
+
+def _eth_sign_typed(args: dict) -> dict:
+    from . import eth
+
+    key = args.get("key")
+    if not isinstance(key, str):
+        raise ToolRefused("eth_sign_typed needs 'key' (hex private key)")
+    typed = args.get("typed_data")
+    if not isinstance(typed, dict):
+        raise ToolRefused("eth_sign_typed needs 'typed_data' object")
+    return eth.sign_typed(key, typed)
+
+
+def _eth_recover(args: dict) -> dict:
+    from . import eth
+
+    sig = args.get("signature")
+    if not isinstance(sig, str):
+        raise ToolRefused("eth_recover needs 'signature' (hex)")
+    if isinstance(args.get("digest_hex"), str):
+        digest = _hexbytes(args["digest_hex"])
+    elif isinstance(args.get("typed_data"), dict):
+        digest = eth.eip712_digest(args["typed_data"])
+    elif args.get("message") is not None or args.get("message_hex") is not None:
+        digest = eth.eip191_digest(_eth_message(args))
+    else:
+        raise ToolRefused("eth_recover needs 'digest_hex', 'typed_data' or 'message'")
+    return {"address": eth.recover(sig, digest)}
+
+
 # --------------------------------------------------------------- dispatch
 
 _OPS = {
@@ -676,6 +742,9 @@ _OPS = {
     "x509_sign": _x509_sign,
     "x509_csr": _x509_csr,
     "x509_decode": _x509_decode,
+    "eth_sign": _eth_sign,
+    "eth_sign_typed": _eth_sign_typed,
+    "eth_recover": _eth_recover,
 }
 
 

@@ -457,8 +457,9 @@ class Egress:
         for attempt in (0, 1):
             req_headers = dict(headers or {})
             req_headers.update(self.extra_headers)  # config wins at the wire
+            wire_headers = _coerce_headers(req_headers)
             started = time.monotonic()
-            resp = self._client.request(method, url, headers=req_headers, content=body)
+            resp = self._client.request(method, url, headers=wire_headers, content=body)
             elapsed_ms = int((time.monotonic() - started) * 1000)
             if resp.status_code in (429, 503) and attempt == 0:
                 retry_after = _retry_after(resp.headers)
@@ -597,6 +598,26 @@ class Egress:
             ev = self._inflight.pop(key, None)
         if ev is not None:
             ev.set()
+
+
+def _coerce_headers(headers: dict) -> dict[str, str | bytes]:
+    """Model-supplied headers can carry non-string values: a JSON array
+    (`"accept": ["a", "b"]`), a number, a bool, a null. httpx rejects anything
+    that is not str/bytes ("Header value must be str or bytes, not list") and
+    the request dies before the wire. Coerce at the wire: a list becomes one
+    comma-joined field value (HTTP field combining), None is dropped, other
+    scalars are stringified; str and bytes pass through."""
+    out: dict[str, str | bytes] = {}
+    for k, v in headers.items():
+        if v is None:
+            continue
+        if isinstance(v, (str, bytes)):
+            out[str(k)] = v
+        elif isinstance(v, (list, tuple)):
+            out[str(k)] = ", ".join(str(x) for x in v)
+        else:
+            out[str(k)] = str(v)
+    return out
 
 
 def clean_headers(headers: dict) -> dict:

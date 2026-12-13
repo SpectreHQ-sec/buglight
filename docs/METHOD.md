@@ -65,8 +65,11 @@ ours are `node`/`edge`/`anchor`/`coverage` and "buglight").
   The `crypto` tool (one op-dispatch: `jwt_sign`/`jwt_decode`, `jwe_encrypt`,
   `keygen`, `jwk_to_pem`/`pem_to_jwk`, X.509 `x509_selfsign`/`x509_sign`/
   `x509_csr`/`x509_decode` for the x5c certificate chains an attestation gate
-  demands, `b64`/`b64url`/`hex`, `hash`/`hmac`) runs it locally - pure compute,
-  no network, no sandbox needed because there is no side effect to contain. The alternative measured on a wallet/OIDC target was a
+  demands, secp256k1/Ethereum `eth_sign` (EIP-191), `eth_sign_typed` (EIP-712)
+  and `eth_recover` for the signature-gated validator and bridge write routes a
+  web3 target demands, `b64`/`b64url`/`hex`, `hash`/`hmac`) runs it locally -
+  pure compute, no network, no sandbox needed because there is no side effect
+  to contain. The alternative measured on a wallet/OIDC target was a
   worker stuck replaying documented samples, so every crypto-gated direction
   dead-ended at "invalid signature".
 
