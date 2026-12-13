@@ -386,6 +386,14 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
         from . import config as config_mod
 
         proj = project_or_404(name)
+        # [project] tz is set in the file, not the panel; a save rewrites the
+        # whole file, so carry the existing tz forward or it would be dropped.
+        existing_tz = ""
+        if proj.config_path.exists():
+            try:
+                existing_tz = config_mod.load(proj.config_path).tz
+            except ValueError:
+                existing_tz = ""
         access = config_mod.ProjectAccess(
             path=proj.config_path,
             identities=frozenset(body.identities),
@@ -393,6 +401,7 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
             oast=frozenset(body.oast),
             egress_headers=dict(body.egress_headers),
             egress_proxy=body.proxy,
+            tz=existing_tz,
         )
         try:
             config_mod.save(access)
@@ -439,6 +448,9 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
             cfg = proj.config()
         except ValueError as exc:
             raise HTTPException(400, f"{exc} in {proj.config_path}") from exc
+        # pin the process timezone before the engine stamps the store, so the
+        # store, the UI and the agent read one clock ([project] tz, else system)
+        config_mod.apply_timezone(cfg.tz)
         egress = Egress(
             proj.store(),
             proj.scope_rules(),

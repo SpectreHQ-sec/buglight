@@ -19,8 +19,8 @@ CREATE TABLE IF NOT EXISTS asset (
     key         TEXT NOT NULL,
     -- Structured attributes: ports, technologies, params, status, title, ...
     data        TEXT NOT NULL DEFAULT '{}',
-    first_seen  TEXT NOT NULL DEFAULT (datetime('now')),
-    last_seen   TEXT NOT NULL DEFAULT (datetime('now'))
+    first_seen  TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    last_seen   TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_asset_key ON asset(type, key);
 CREATE INDEX IF NOT EXISTS idx_asset_parent   ON asset(parent_id);
@@ -47,8 +47,8 @@ CREATE TABLE IF NOT EXISTS node (
     unclaim_token  TEXT,
     heartbeat_at   TEXT,
     blocked_reason TEXT,
-    created_at     TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at     TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    updated_at     TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     completed_at   TEXT,
     CONSTRAINT ck_node_state CHECK (
         (kind='intent'  AND state IN ('open','running','paused','done','blocked','exhausted','stopped','deleted')) OR
@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS edge (
     -- covers is the cold-digest layer (digest → folded member), not
     -- exploration causality - see coldgraph.py.
     rel     TEXT NOT NULL CHECK (rel IN ('spawns','derived_from','yields','proves','covers')),
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     PRIMARY KEY (src_id, rel, dst_id),
     CHECK (src_id <> dst_id)
 );
@@ -124,7 +124,7 @@ CREATE TABLE IF NOT EXISTS coverage (
     reason     TEXT,                   -- why ruled out / not applicable
     discovery  TEXT,                   -- JSON artifact when claiming a route space exhausted
     intent_id  INTEGER REFERENCES node(id) ON DELETE SET NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_coverage_surface ON coverage(surface, risk_area);
 CREATE INDEX IF NOT EXISTS idx_coverage_asset   ON coverage(asset_id);
@@ -140,7 +140,7 @@ CREATE TABLE IF NOT EXISTS blob (
     mime       TEXT NOT NULL DEFAULT 'application/octet-stream',
     path       TEXT NOT NULL,          -- relative to data/blobs/
     ref_count  INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
 CREATE TABLE IF NOT EXISTS traffic (
@@ -160,7 +160,7 @@ CREATE TABLE IF NOT EXISTS traffic (
     mime         TEXT,
     duration_ms  INTEGER,
     identity_id  INTEGER REFERENCES identity(id),
-    created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at   TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_traffic_host   ON traffic(host, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_traffic_intent ON traffic(intent_id);
@@ -176,7 +176,7 @@ CREATE TABLE IF NOT EXISTS evidence (
     kind       TEXT NOT NULL CHECK (kind IN ('traffic','blob','text')),
     ref        TEXT,                   -- traffic id / blob sha / null for text
     quote      TEXT,                   -- verbatim excerpt that proves it
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_evidence_node ON evidence(node_id);
 
@@ -187,7 +187,7 @@ CREATE TABLE IF NOT EXISTS report (
     body       TEXT NOT NULL,
     state      TEXT NOT NULL DEFAULT 'draft' CHECK (state IN ('draft','exported')),
     flags      TEXT NOT NULL DEFAULT '[]',  -- redaction linter: kind+line, never values
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 -- versions run per subject: a finding's own line, or the engagement's
 CREATE UNIQUE INDEX IF NOT EXISTS report_node_version
@@ -215,8 +215,8 @@ CREATE TABLE IF NOT EXISTS retest (
     evidence       TEXT,
     verification_level INTEGER,     -- 0-4, set with the verdict only
     created_by     TEXT NOT NULL DEFAULT 'human',
-    created_at     TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at     TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    updated_at     TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     verdict_set_at TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_retest_active ON retest(finding_id)
@@ -234,8 +234,8 @@ CREATE TABLE IF NOT EXISTS identity (
     kind        TEXT NOT NULL DEFAULT 'unknown',
     label       TEXT NOT NULL DEFAULT '',
     data        TEXT NOT NULL DEFAULT '{}',
-    first_seen  TEXT NOT NULL DEFAULT (datetime('now')),
-    last_seen   TEXT NOT NULL DEFAULT (datetime('now'))
+    first_seen  TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    last_seen   TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
 -- =====================================================================
@@ -253,7 +253,7 @@ CREATE TABLE IF NOT EXISTS oob_session (
     secret_key     TEXT NOT NULL,
     private_key    TEXT NOT NULL,       -- PKCS#8 PEM, ours to decrypt with
     token          TEXT NOT NULL DEFAULT '',
-    created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at     TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     last_poll_at   TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_oob_session
@@ -272,7 +272,7 @@ CREATE TABLE IF NOT EXISTS oob_event (
     raw_response    TEXT,
     event_time      TEXT,
     note            TEXT,               -- what the planter claims this proves
-    created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at      TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     UNIQUE (session_id, unique_id, event_time, protocol)
 );
 CREATE INDEX IF NOT EXISTS idx_oob_event_intent ON oob_event(intent_id);
@@ -296,7 +296,7 @@ CREATE TABLE IF NOT EXISTS mail_message (
     codes          TEXT NOT NULL DEFAULT '[]',   -- json array, one-time codes
     received_at    TEXT NOT NULL DEFAULT '',
     note           TEXT,                    -- what the checker expects from this mail
-    created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at     TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     UNIQUE (identity_label, message_id)
 );
 CREATE INDEX IF NOT EXISTS idx_mail_message_intent ON mail_message(intent_id);
@@ -316,7 +316,7 @@ CREATE TABLE IF NOT EXISTS run (
     budget_turns  INTEGER,
     spent_tokens  INTEGER NOT NULL DEFAULT 0,
     spent_turns   INTEGER NOT NULL DEFAULT 0,
-    started_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    started_at    TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     ended_at      TEXT
 );
 
@@ -328,7 +328,7 @@ CREATE TABLE IF NOT EXISTS activity (
     kind       TEXT NOT NULL,           -- tool_call | result | writeback | decision | error
     summary    TEXT NOT NULL,
     detail     TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_activity_run  ON activity(run_id, id);
 CREATE INDEX IF NOT EXISTS idx_activity_node ON activity(node_id, id);
@@ -349,7 +349,7 @@ CREATE TABLE IF NOT EXISTS llm_call (
     status            TEXT NOT NULL DEFAULT 'ok',
     error             TEXT,
     trace             TEXT,
-    created_at        TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at        TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_llm_call_run ON llm_call(run_id, id);
 

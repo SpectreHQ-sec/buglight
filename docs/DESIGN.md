@@ -9,7 +9,7 @@ this repository - modules, schema, engine loop, tool surface.
 ```
 ~/.config/buglight/config.toml        global: [workspace], roster [llm.*], accounts (0600)
 ~/bugbounty/<name>/                   one project = one folder
-  config/config.toml                  [access] lists + egress headers/proxy (no secrets)
+  config/config.toml                  [access] lists + egress headers/proxy + [project] tz (no secrets)
   config/scope.toml                   what may be touched; the consent
   config/run.toml                     engine dial: models per role, workers, noise, budgets
   data/db.sqlite                      the whole store (this schema)
@@ -42,7 +42,11 @@ plus `[egress.headers]` and `[egress] proxy` (a nick into the global
 datacenter IPs). A proxy is a transport hop, not a consent change - the scope
 gate still runs on every URL before anything reaches it; and an undefined proxy
 nick is a hard error, never a silent fall-back to direct (which would leak the
-host's real IP). None of these is a secret in the project file. Which models run
+host's real IP). None of these is a secret in the project file. A `[project]`
+section holds the engagement's own non-secret dials: `tz` pins the IANA zone the
+engine stamps the store in (unset = the system zone), applied to the process at
+run start so the store, the UI and the agent all read one local clock - the
+store keeps no UTC and the display layer shifts nothing. Which models run
 is a dial, not an account, so it lives in `run.toml`, not here. Access is deny-by-default - a kind
 `[access]` does not list is a
 kind the project may not use - and the effective config a tool sees is the

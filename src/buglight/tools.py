@@ -369,7 +369,7 @@ def goal_close(ctx: WriteContext, args: dict) -> dict:
     if args["state"] not in ("met", "abandoned"):
         raise ToolRefused("state must be met or abandoned")
     ctx.store.db.execute(
-        "UPDATE node SET state=?, updated_at=datetime('now') WHERE id=? "
+        "UPDATE node SET state=?, updated_at=datetime('now','localtime') WHERE id=? "
         "AND kind='goal'",
         (args["state"], int(args["goal_id"])),
     )
@@ -414,7 +414,9 @@ def goal_prove(ctx: WriteContext, args: dict) -> dict:
         if row is None:
             raise ToolRefused(f"no coverage row #{cid}")
     ctx.store.db.execute(
-        "UPDATE node SET state='met', updated_at=datetime('now') WHERE id=?", (goal_id,)
+        "UPDATE node SET state='met', "
+        "updated_at=datetime('now','localtime') WHERE id=?",
+        (goal_id,),
     )
     ctx.store.db.commit()
     ctx.note("decision", f"goal #{goal_id} proved: {args['proof']}", node_id=goal_id)
@@ -561,7 +563,7 @@ def hint_close(ctx: WriteContext, args: dict) -> dict:
         raise ToolRefused("state must be consumed or abandoned")
     hid = int(args["hint_id"])
     cur = ctx.store.db.execute(
-        "UPDATE node SET state=?, updated_at=datetime('now') WHERE id=? "
+        "UPDATE node SET state=?, updated_at=datetime('now','localtime') WHERE id=? "
         "AND kind='hint'",
         (args["state"], hid),
     )
@@ -662,7 +664,8 @@ def oob_events(ctx: WriteContext, args: dict) -> dict:
         if cur.rowcount:
             fresh.add(int(cur.lastrowid))
     ctx.store.db.execute(
-        "UPDATE oob_session SET last_poll_at=datetime('now') WHERE id=?", (sess.db_id,)
+        "UPDATE oob_session SET last_poll_at=datetime('now','localtime') WHERE id=?",
+        (sess.db_id,),
     )
     ctx.store.db.commit()
     if fresh:

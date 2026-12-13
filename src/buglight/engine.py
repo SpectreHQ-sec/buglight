@@ -209,7 +209,8 @@ class Engine:
             if self.run_id is None or self.finished:
                 return
             cur = self.store.db.execute(
-                "UPDATE run SET state=?, ended_at=datetime('now') WHERE id=? "
+                "UPDATE run SET state=?, ended_at=datetime('now','localtime') "
+                "WHERE id=? "
                 "AND ended_at IS NULL",
                 (state, self.run_id),
             )

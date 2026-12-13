@@ -142,6 +142,7 @@ def test_global_file_refuses_project_sections(tmp_path, section):
     body = {
         "egress": "[egress.headers]\nUser-Agent = 'x'\n",
         "access": "[access]\nidentities = []\n",
+        "project": "[project]\ntz = 'Europe/Warsaw'\n",
     }[section]
     p.write_text(f'[workspace]\nroot = "/tmp/bb"\n\n{body}')
     with pytest.raises(config_mod.ConfigError, match=r"belong to a project"):
