@@ -32,6 +32,7 @@ def _make_egress(proj, cfg):
         blob_dir=proj.blobs_path,
         identities=cfg.identities,
         extra_headers=cfg.egress_headers,
+        proxy=cfg.egress_proxy_url,
     )
 
 

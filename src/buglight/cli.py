@@ -272,6 +272,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         blob_dir=proj.blobs_path,
         identities=cfg.identities,
         extra_headers=cfg.egress_headers,
+        proxy=cfg.egress_proxy_url,
     )
     engine = Engine(
         proj,

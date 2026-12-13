@@ -208,6 +208,47 @@ def test_extra_headers_ride_on_every_hit_and_win(store, tmp_path):
         assert hit["x-model"] == "1"  # model's own headers still ride
 
 
+def test_proxy_is_a_transport_hop_not_a_scope_bypass(store, tmp_path):
+    """A proxy routes the packet; it does not widen what may be sent. The scope
+    gate still refuses an out-of-scope URL before anything reaches the proxy,
+    and an injected transport (the test seam) wins over the proxy so the suite's
+    wiring is unaffected."""
+    # a real proxy url, no transport: constructs fine (no connection until used),
+    # and scope still refuses out-of-scope before the wire
+    e = Egress(
+        store,
+        [Rule("domain", "acme.test")],
+        blob_dir=tmp_path / "blobs",
+        proxy="http://127.0.0.1:9",
+    )
+    try:
+        with pytest.raises(ScopeViolation):
+            e.send("GET", "https://evil.test/")
+    finally:
+        e.close()
+
+    # transport injected AND a proxy set: the constructor drops the proxy
+    # (they cannot both drive one client) and the request lands on the transport
+    hits: list[str] = []
+
+    def handler(req):
+        hits.append(str(req.url))
+        return httpx.Response(200, content=b"ok")
+
+    e2 = Egress(
+        store,
+        [Rule("domain", "acme.test")],
+        transport=httpx.MockTransport(handler),
+        blob_dir=tmp_path / "blobs",
+        proxy="http://127.0.0.1:9",
+    )
+    try:
+        e2.send("GET", "https://acme.test/x")
+        assert hits == ["https://acme.test/x"]
+    finally:
+        e2.close()
+
+
 def test_governor_paces_per_host():
     clock = Clock()
     gov = Governor("balanced", sleep=clock.sleep, now=clock.now, jitter=False)

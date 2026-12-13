@@ -161,6 +161,19 @@ class OASTProfile:
 
 
 @dataclass(frozen=True)
+class ProxyProfile:
+    """One egress proxy the target's traffic can ride through - a different IP
+    than the workbench host, for a target whose WAF blocks datacenter ranges.
+    The url may embed credentials (``socks5://user:pass@host:port``), so like
+    every account it lives in the global file only; a project selects it by
+    nick. A proxy is a transport hop, not a consent change: the scope gate
+    still decides what may be sent before anything reaches the proxy."""
+
+    nick: str
+    url: str = ""
+
+
+@dataclass(frozen=True)
 class Workspace:
     """The global file's whole content: where projects live, and every account
     and key the engagements draw on (the roster, identities, mailboxes, OAST)."""
@@ -171,6 +184,7 @@ class Workspace:
     identities: dict[str, Identity] = field(default_factory=dict)
     mailboxes: dict[str, MailboxProfile] = field(default_factory=dict)
     oast: dict[str, OASTProfile] = field(default_factory=dict)
+    proxies: dict[str, ProxyProfile] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -184,6 +198,7 @@ class ProjectAccess:
     mailboxes: frozenset[str] = field(default_factory=frozenset)
     oast: frozenset[str] = field(default_factory=frozenset)
     egress_headers: dict[str, str] = field(default_factory=dict)
+    egress_proxy: str = ""  # nick into the global [proxy.*]; "" = direct
 
 
 @dataclass(frozen=True)
@@ -200,13 +215,16 @@ class Config:
     # headers every egress request carries, whatever the model asks for:
     # researcher identification some programs want (or demand) on the wire
     egress_headers: dict[str, str] = field(default_factory=dict)
+    # resolved proxy url the target's traffic rides through ("" = direct); the
+    # secret stays in the global file, this is the value the egress client uses
+    egress_proxy_url: str = ""
 
 
 CONFIG_DIR = "config"  # the project's visible config folder
 CONFIG_FILE = "config.toml"  # inside <project>/config/
 
 # the sections the global file owns (refused in a project file)
-GLOBAL_SECTIONS = ("workspace", "llm", "identity", "mailbox", "oast")
+GLOBAL_SECTIONS = ("workspace", "llm", "identity", "mailbox", "oast", "proxy")
 # the sections a project owns (refused in the global file)
 PROJECT_SECTIONS = ("access", "egress")
 
@@ -242,6 +260,10 @@ root = "~/bugbounty"                # projects are folders under here
 # [oast.default]                    # interactsh; missing = public oast.pro
 # url = "https://oast.pro"
 # token = ""                        # only for own servers that ask for it
+
+# [proxy.res1]                      # egress proxy: a non-datacenter IP for a
+# url = "http://user:pass@host:8080"  # WAF that blocks datacenter ranges
+#                                   # (socks5:// also works with httpx[socks])
 """
 
 PROJECT_TEMPLATE = """\
@@ -253,6 +275,9 @@ PROJECT_TEMPLATE = """\
 # identities = ["acme-user-a"]      # names into the global [identity.*]
 # mailboxes = ["acme-imap"]         # names into the global [mailbox.*]
 # oast = ["default"]                # names into the global [oast.*]
+
+# [egress]                          # project-wide egress settings (not secret)
+# proxy = "res1"                    # a nick into the global [proxy.*]; "" = direct
 
 # [egress.headers]                  # rides on EVERY request sent (not a secret)
 # User-Agent = "hackerone/yourname" # researcher identification the program asks for
@@ -332,6 +357,13 @@ def _parse_oast(doc: dict) -> dict[str, OASTProfile]:
     }
 
 
+def _parse_proxies(doc: dict) -> dict[str, ProxyProfile]:
+    return {
+        nick: ProxyProfile(nick=nick, url=str(raw.get("url", "")))
+        for nick, raw in doc.get("proxy", {}).items()
+    }
+
+
 def load_workspace(path: Path | None = None) -> Workspace:
     """Read the global file: the workspace root and every account. Missing →
     defaults. A project section here is an error naming where it belongs:
@@ -346,7 +378,8 @@ def load_workspace(path: Path | None = None) -> Workspace:
         raise ConfigError(
             f"{p}: {names} belong to a project, not the global config - they "
             f"live in <project>/{CONFIG_DIR}/{CONFIG_FILE}; the global file keeps "
-            "[workspace], [llm.*] and the accounts ([identity]/[mailbox]/[oast])"
+            "[workspace], [llm.*] and the accounts "
+            "([identity]/[mailbox]/[oast]/[proxy])"
         )
     ws = doc.get("workspace", {})
     return Workspace(
@@ -356,6 +389,7 @@ def load_workspace(path: Path | None = None) -> Workspace:
         identities=_parse_identities(doc),
         mailboxes=_parse_mailboxes(doc),
         oast=_parse_oast(doc),
+        proxies=_parse_proxies(doc),
     )
 
 
@@ -445,7 +479,7 @@ def load(path: Path) -> ProjectAccess:
     # [egress.headers] rides on every request the workbench sends. Name
     # and value are both strings - a table here is a typo, not a header
     egress = _table(p, doc, "egress", "egress")
-    _known(p, egress, "egress", {"headers"})
+    _known(p, egress, "egress", {"headers", "proxy"})
     headers = _table(p, egress, "headers", "egress.headers")
     egress_headers: dict[str, str] = {}
     for name, value in headers.items():
@@ -453,12 +487,19 @@ def load(path: Path) -> ProjectAccess:
             raise ConfigError(f"{p}: egress.headers.{name}: value must be a string")
         egress_headers[str(name)] = value
 
+    # [egress] proxy names one [proxy.<nick>] from the global file; "" is
+    # direct. One per project, like the headers - not something the agent picks.
+    proxy = egress.get("proxy", "")
+    if not isinstance(proxy, str):
+        raise ConfigError(f"{p}: egress.proxy: value must be a string (a nick)")
+
     return ProjectAccess(
         path=p,
         identities=identities,
         mailboxes=mailboxes,
         oast=oast,
         egress_headers=egress_headers,
+        egress_proxy=proxy,
     )
 
 
@@ -466,6 +507,19 @@ def resolve(access: ProjectAccess, ws: Workspace) -> Config:
     """The effective config a tool sees: the global accounts restricted to what
     this project's [access] allows. A listed nick that is undefined globally is
     simply dropped - the use is refused later, the same as an unknown nick."""
+    # A proxy is the one reference that fails loud, not quiet: an undefined
+    # identity nick is refused later at the call (safe), but a dropped proxy
+    # would send the target's traffic direct - leaking the host's real IP the
+    # operator chose the proxy to hide. A typo must stop the run, not de-anon it.
+    proxy_url = ""
+    if access.egress_proxy:
+        prof = ws.proxies.get(access.egress_proxy)
+        if prof is None:
+            raise ConfigError(
+                f"{access.path}: egress.proxy {access.egress_proxy!r} is not "
+                "defined in the global [proxy.*] - refusing to send direct"
+            )
+        proxy_url = prof.url
     return Config(
         path=access.path,
         identities={
@@ -474,6 +528,7 @@ def resolve(access: ProjectAccess, ws: Workspace) -> Config:
         mailboxes={n: ws.mailboxes[n] for n in access.mailboxes if n in ws.mailboxes},
         oast={n: ws.oast[n] for n in access.oast if n in ws.oast},
         egress_headers=access.egress_headers,
+        egress_proxy_url=proxy_url,
     )
 
 
@@ -513,6 +568,10 @@ def _dump_access(access: ProjectAccess) -> str:
         f"mailboxes = {_nick_list(access.mailboxes)}",
         f"oast = {_nick_list(access.oast)}",
     ]
+    # [egress] proxy sits directly under [egress]; it must precede the
+    # [egress.headers] subtable or TOML folds it into the headers.
+    if access.egress_proxy:
+        lines += ["", "[egress]", f"proxy = {toml_str(access.egress_proxy)}"]
     if access.egress_headers:
         lines += ["", "[egress.headers]"]
         lines += [

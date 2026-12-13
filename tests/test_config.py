@@ -97,6 +97,36 @@ def test_resolve_intersects_access_with_the_global_accounts():
     assert cfg.path == Path("p")
 
 
+def test_egress_proxy_resolves_from_global_and_round_trips(tmp_path):
+    """A proxy nick lives in the global [proxy.*] with its (possibly secret)
+    url; the project selects it in [egress] proxy and the effective config
+    carries the resolved url. The selection survives a panel rewrite."""
+    g = tmp_path / "global.toml"
+    g.write_text('[proxy.res1]\nurl = "socks5://u:p@host:1080"\n')
+    ws = config_mod.load_workspace(g)
+    assert ws.proxies["res1"].url == "socks5://u:p@host:1080"
+
+    p = tmp_path / "config.toml"
+    p.write_text('[access]\nidentities = []\n\n[egress]\nproxy = "res1"\n')
+    access = config_mod.load(p)
+    assert access.egress_proxy == "res1"
+    cfg = config_mod.resolve(access, ws)
+    assert cfg.egress_proxy_url == "socks5://u:p@host:1080"
+
+    # the settings-panel rewrite keeps the selection
+    config_mod.save(access)
+    assert config_mod.load(p).egress_proxy == "res1"
+
+
+def test_undefined_proxy_fails_loud_never_silent_direct(tmp_path):
+    """A dropped proxy would send the target's traffic direct and leak the
+    host's real IP - so an undefined nick stops the run, unlike an identity."""
+    ws = config_mod.Workspace(path=Path("g"), root=tmp_path)
+    access = config_mod.ProjectAccess(path=Path("p"), egress_proxy="ghost")
+    with pytest.raises(config_mod.ConfigError, match=r"refusing to send direct"):
+        config_mod.resolve(access, ws)
+
+
 def test_env_override_names_the_workspace(tmp_path, monkeypatch):
     p = tmp_path / "elsewhere.toml"
     p.write_text('[workspace]\nroot = "/tmp/bb"\n')

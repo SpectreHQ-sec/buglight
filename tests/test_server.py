@@ -318,6 +318,7 @@ def test_project_config_face_lists_the_roster_by_nick_only(client):
         "identities": ["acme-a"],
         "mailboxes": ["imap"],
         "oast": ["default"],
+        "proxies": [],
     }
     body = json.dumps(r)
     for secret in ("sk-secret-1", "pw-secret", "mb-secret", "tok-secret"):
@@ -330,6 +331,7 @@ def test_project_config_save_lands_and_scopes_the_effective_config(client, tmp_p
         json={
             "identities": ["acme-a", "ghost"],
             "egress_headers": {"User-Agent": "hackerone/me"},
+            "proxy": "res1",
         },
     )
     assert put.status_code == 200
@@ -338,6 +340,7 @@ def test_project_config_save_lands_and_scopes_the_effective_config(client, tmp_p
     # the human's call, never a save side effect
     assert r["identities"] == ["acme-a", "ghost"]
     assert r["egress_headers"] == {"User-Agent": "hackerone/me"}
+    assert r["proxy"] == "res1"  # the egress-proxy selection round-trips
     assert (
         'identities = ["acme-a", "ghost"]'
         in (tmp_path / "acme" / "config" / "config.toml").read_text()
