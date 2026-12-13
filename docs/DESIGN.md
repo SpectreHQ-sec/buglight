@@ -165,7 +165,13 @@ graph write ──> debounced wake ──> planner round
   Outward it has `http_request` (one request per turn) and `dns_resolve` (a
   batch: resolve a candidate list in one call, then probe only the live hosts -
   enumeration is high-fan-out, and one request per turn is billed against the
-  tour). A run of probes that never reach the wire trips a backstop
+  tour). `ct_subdomains` feeds that batch from the front: a Certificate
+  Transparency lookup (crt.sh) for an in-scope domain returns the subdomains to
+  resolve. Its destination is fixed in `ct.py`, not an argument - a CT lookup is
+  not the target, so it does not ride the scope-gated egress; the queried domain
+  is scope-checked (apex allowed when a `*.x` wildcard covers its subdomains) and
+  only parsed names come back, so the fixed path is never an exfil channel. A
+  run of probes that never reach the wire trips a backstop
   (`DEAD_PROBES`) so a hostname sweep cannot grind to the turn cap one dead
   guess at a time. For compute it has `crypto` (one op-dispatch tool: sign and
   inspect JWS/JWE, generate keys, convert JWK/PEM, encode, hash) - pure local

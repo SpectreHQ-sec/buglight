@@ -1187,6 +1187,32 @@ EXTRA_WORKER_TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "ct_subdomains",
+            "description": (
+                "Subdomains of an in-scope domain from Certificate "
+                "Transparency logs (crt.sh) - the cheap passive source of "
+                "attack surface. Returns host names flagged in/out of scope; "
+                "feed the in-scope ones to dns_resolve. Not captured; a dead "
+                "source returns an empty list."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "domain": {
+                        "type": "string",
+                        "description": (
+                            "Registrable domain to enumerate; must be in "
+                            "scope or the lookup is refused."
+                        ),
+                    }
+                },
+                "required": ["domain"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "crypto",
             "description": (
                 "Local crypto compute, no network: mint and inspect JWS/JWE, "

@@ -979,6 +979,37 @@ def test_dns_resolve_batches_and_refuses_out_of_scope(project, monkeypatch):
     assert engine._dns_resolve([])["error"]
 
 
+def test_ct_subdomains_scope_gates_the_query_and_flags_results(project, monkeypatch):
+    """The queried domain must be in scope - the one thing that leaves is a
+    domain the engagement covers. Returned names are flagged in/out of scope so
+    the model knows which it may probe; nothing redirects the fixed source."""
+    monkeypatch.setattr(
+        "buglight.ct.subdomains",
+        lambda d: ["api.acme.test", "vpn.acme.test", "leak.evil.test"],
+    )
+    engine = make_engine(project, FakeLLM(), rules=[Rule("wildcard", "*.acme.test")])
+
+    # an out-of-scope domain is refused before any lookup
+    with pytest.raises(ToolRefused, match="not enumerated"):
+        engine._ct_subdomains("evil.test")
+
+    out = engine._ct_subdomains("acme.test")
+    flags = {h["host"]: h["in_scope"] for h in out["subdomains"]}
+    assert flags == {
+        "api.acme.test": True,
+        "vpn.acme.test": True,
+        "leak.evil.test": False,  # returned as a lead, but not probeable
+    }
+
+
+def test_ct_subdomains_empty_source_is_a_soft_note(project, monkeypatch):
+    monkeypatch.setattr("buglight.ct.subdomains", lambda d: [])
+    engine = make_engine(project, FakeLLM(), rules=[Rule("wildcard", "*.acme.test")])
+    out = engine._ct_subdomains("acme.test")
+    assert out["subdomains"] == [] and "unavailable" in out["note"]
+    assert engine._ct_subdomains("")["error"]
+
+
 def test_dead_probes_steer_the_worker_off_a_failing_loop(project):
     """A run of probes that never reach the wire injects DEAD_PROBES once and
     logs the steer - the mechanical backstop under the prompt, so a hostname
