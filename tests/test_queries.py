@@ -304,14 +304,15 @@ def test_llm_stats_anatomy_and_growth(seeded):
 # ------------------------------------------------------------------ clock
 
 
-def test_clocks_read_in_the_system_zone():
-    """The store stamps UTC; the reader sees the wall clock. A tour
-    timeline read an hour off is how you mis-diagnose a stall."""
+def test_localts_is_a_passthrough_now_that_the_store_stamps_local():
+    """The store stamps local time, so a timestamp is already the wall clock;
+    the display boundary must not shift it a second time (that double-shift is
+    how a tour timeline reads an hour off)."""
     old = os.environ.get("TZ")
     os.environ["TZ"] = "Europe/Warsaw"
     time.tzset()
     try:
-        assert queries._localts("2026-12-01 20:19:16") == "2026-12-01 21:19:16"
+        assert queries._localts("2026-12-01 20:19:16") == "2026-12-01 20:19:16"
     finally:
         if old is None:
             os.environ.pop("TZ", None)

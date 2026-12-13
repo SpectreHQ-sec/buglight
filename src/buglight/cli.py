@@ -252,6 +252,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         },
     )
     cfg = proj.config()
+    # pin the process timezone before anything stamps the store, so the store,
+    # the UI and the agent read one clock ([project] tz, else the system)
+    config_mod.apply_timezone(cfg.tz)
     roster = config_mod.load_workspace().llm  # the model roster is global
     try:
         # each role has its own model; a nick or a comma chain 'main,backup'

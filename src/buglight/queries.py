@@ -9,7 +9,6 @@ separate layer.
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 
 from .coldgraph import CGEdge, CGNode, ColdGraph
 from .graph import Store, _norm
@@ -31,16 +30,11 @@ def _summary(payload: dict) -> str:
 
 
 def _localts(ts):
-    """The store stamps UTC; the human reads the clock on the wall.
-    Every timestamp leaves this layer in the server's local zone so the
-    UI, the logs and the machine agree on what time it is."""
-    if not ts:
-        return ts
-    try:
-        dt = datetime.strptime(ts, "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC)
-    except (TypeError, ValueError):
-        return ts
-    return dt.astimezone().strftime("%Y-%m-%d %H:%M:%S")
+    """The store stamps local time (the process timezone - a project's
+    [project] tz, else the system), so a timestamp is already the wall clock
+    the UI, the logs and the agent read. This is the single boundary that
+    would reshape it, kept as a no-op guard so the one clock stays one clock."""
+    return ts
 
 
 BRIEF_TEXT = 160  # one direction told apart from the others at a glance

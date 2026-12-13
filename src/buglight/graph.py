@@ -14,7 +14,7 @@ import secrets
 import sqlite3
 import threading
 import time
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 
 SCHEMA = Path(__file__).with_name("schema.sql")
@@ -62,7 +62,10 @@ class StoreError(RuntimeError):
 
 
 def _now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
+    # local wall clock, matching sqlite's datetime('now','localtime'); the
+    # process timezone (set from a project's [project] tz, else the system)
+    # decides the zone, so the store, the UI and the agent all read one clock.
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
 class Store:
@@ -120,7 +123,7 @@ class Store:
                 " state TEXT NOT NULL DEFAULT 'draft'"
                 "  CHECK (state IN ('draft','exported')),"
                 " flags TEXT NOT NULL DEFAULT '[]',"
-                " created_at TEXT NOT NULL DEFAULT (datetime('now')));"
+                " created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));"
                 "INSERT INTO report (id, node_id, version, body, state, flags,"
                 " created_at)"
                 " SELECT id, node_id, version, body, state, flags, created_at"
@@ -152,8 +155,8 @@ class Store:
                 " unclaim_token TEXT,"
                 " heartbeat_at TEXT,"
                 " blocked_reason TEXT,"
-                " created_at TEXT NOT NULL DEFAULT (datetime('now')),"
-                " updated_at TEXT NOT NULL DEFAULT (datetime('now')),"
+                " created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),"
+                " updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),"
                 " completed_at TEXT,"
                 " CONSTRAINT ck_node_state CHECK ("
                 "  (kind='intent'  AND state IN"
@@ -202,7 +205,7 @@ class Store:
                 " dst_id INTEGER NOT NULL REFERENCES node(id) ON DELETE CASCADE,"
                 " rel TEXT NOT NULL CHECK"
                 "  (rel IN ('spawns','derived_from','yields','proves','covers')),"
-                " created_at TEXT NOT NULL DEFAULT (datetime('now')),"
+                " created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),"
                 " PRIMARY KEY (src_id, rel, dst_id),"
                 " CHECK (src_id <> dst_id));"
                 "INSERT INTO edge (src_id, dst_id, rel, created_at)"
@@ -385,7 +388,8 @@ class Store:
             "UPDATE node SET state='open', owner=NULL, unclaim_token=NULL, "
             "heartbeat_at=NULL, updated_at=? "
             "WHERE kind='intent' AND state='running' "
-            "AND (heartbeat_at IS NULL OR heartbeat_at < datetime('now', ?))",
+            "AND (heartbeat_at IS NULL "
+            "OR heartbeat_at < datetime('now','localtime', ?))",
             (_now(), f"-{CLAIM_TTL_SECONDS} seconds"),
         )
         self.db.commit()

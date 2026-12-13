@@ -96,10 +96,12 @@ from __future__ import annotations
 
 import os
 import re
+import time
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 DEFAULT_WORKSPACE = "~/bugbounty"
 
@@ -199,6 +201,7 @@ class ProjectAccess:
     oast: frozenset[str] = field(default_factory=frozenset)
     egress_headers: dict[str, str] = field(default_factory=dict)
     egress_proxy: str = ""  # nick into the global [proxy.*]; "" = direct
+    tz: str = ""  # IANA zone the engine stamps timestamps in; "" = system
 
 
 @dataclass(frozen=True)
@@ -218,6 +221,9 @@ class Config:
     # resolved proxy url the target's traffic rides through ("" = direct); the
     # secret stays in the global file, this is the value the egress client uses
     egress_proxy_url: str = ""
+    # IANA zone the engine stamps the store in ("" = system); applied to the
+    # process at run start, so the store, the UI and the agent read one clock
+    tz: str = ""
 
 
 CONFIG_DIR = "config"  # the project's visible config folder
@@ -226,7 +232,7 @@ CONFIG_FILE = "config.toml"  # inside <project>/config/
 # the sections the global file owns (refused in a project file)
 GLOBAL_SECTIONS = ("workspace", "llm", "identity", "mailbox", "oast", "proxy")
 # the sections a project owns (refused in the global file)
-PROJECT_SECTIONS = ("access", "egress")
+PROJECT_SECTIONS = ("access", "egress", "project")
 
 GLOBAL_TEMPLATE = """\
 # ~/.config/buglight/config.toml - every account and key, shared across
@@ -281,6 +287,9 @@ PROJECT_TEMPLATE = """\
 
 # [egress.headers]                  # rides on EVERY request sent (not a secret)
 # User-Agent = "hackerone/yourname" # researcher identification the program asks for
+
+# [project]                         # this engagement's own non-secret dials
+# tz = "Europe/Warsaw"              # IANA zone for stored timestamps; unset = system
 #
 # Which models run (planner, worker, tool filter) is a dial, not an account:
 # set it in config/run.toml, not here.
@@ -467,7 +476,7 @@ def load(path: Path) -> ProjectAccess:
     if stray:
         names = ", ".join(f"[{s}]" for s in stray)
         raise ConfigError(
-            f"{p}: {names}: a project config holds [access] and [egress.headers]"
+            f"{p}: {names}: a project config holds [access], [egress] and [project]"
         )
 
     access = _table(p, doc, "access", "access")
@@ -493,6 +502,24 @@ def load(path: Path) -> ProjectAccess:
     if not isinstance(proxy, str):
         raise ConfigError(f"{p}: egress.proxy: value must be a string (a nick)")
 
+    # [project] holds the engagement's own non-secret dials. tz pins the zone
+    # the engine stamps the store in (and so what the UI and agent read back);
+    # "" leaves it to the system. Validated here so a typo stops the run, not a
+    # run that silently stamps the wrong clock.
+    project = _table(p, doc, "project", "project")
+    _known(p, project, "project", {"tz"})
+    tz = project.get("tz", "")
+    if not isinstance(tz, str):
+        raise ConfigError(f"{p}: project.tz: value must be a string (an IANA zone)")
+    if tz:
+        try:
+            ZoneInfo(tz)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ConfigError(
+                f"{p}: project.tz: unknown timezone {tz!r} "
+                "(an IANA name like 'Europe/Warsaw')"
+            ) from exc
+
     return ProjectAccess(
         path=p,
         identities=identities,
@@ -500,7 +527,19 @@ def load(path: Path) -> ProjectAccess:
         oast=oast,
         egress_headers=egress_headers,
         egress_proxy=proxy,
+        tz=tz,
     )
+
+
+def apply_timezone(tz: str) -> None:
+    """Pin the process timezone so sqlite's datetime('now','localtime') and
+    datetime.now() both stamp in it. Called once when a run opens a project;
+    an empty tz leaves the system zone in place. No-op off Unix (no tzset)."""
+    if not tz:
+        return
+    os.environ["TZ"] = tz
+    if hasattr(time, "tzset"):
+        time.tzset()
 
 
 def resolve(access: ProjectAccess, ws: Workspace) -> Config:
@@ -529,6 +568,7 @@ def resolve(access: ProjectAccess, ws: Workspace) -> Config:
         oast={n: ws.oast[n] for n in access.oast if n in ws.oast},
         egress_headers=access.egress_headers,
         egress_proxy_url=proxy_url,
+        tz=access.tz,
     )
 
 
@@ -578,6 +618,8 @@ def _dump_access(access: ProjectAccess) -> str:
             f"{_toml_key(k)} = {toml_str(v)}"
             for k, v in sorted(access.egress_headers.items())
         ]
+    if access.tz:
+        lines += ["", "[project]", f"tz = {toml_str(access.tz)}"]
     return "\n".join(lines) + "\n"
 
 

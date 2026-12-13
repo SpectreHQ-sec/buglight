@@ -437,7 +437,8 @@ class Egress:
             self.store.db.commit()
             return int(cur.lastrowid)
         self.store.db.execute(
-            "UPDATE identity SET last_seen=datetime('now') WHERE id=?", (row["id"],)
+            "UPDATE identity SET last_seen=datetime('now','localtime') WHERE id=?",
+            (row["id"],),
         )
         self.store.db.commit()
         return int(row["id"])
@@ -516,7 +517,7 @@ class Egress:
             "INSERT INTO traffic (intent_id, actor, method, url, host, status,"
             " req_headers, req_body_sha, resp_headers, resp_body_sha,"
             " resp_len, mime, duration_ms, identity_id, created_at)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))",
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'))",
             (
                 intent_id,
                 actor,
