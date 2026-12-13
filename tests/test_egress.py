@@ -328,3 +328,33 @@ def test_dict_body_keeps_callers_content_type(store, tmp_path):
         body={"a": 1},
     )
     assert seen["ctype"] == "application/vnd.api+json"
+
+
+def test_coerce_headers_drops_none_and_stringifies():
+    """Non-string header values must be normalized before the wire."""
+    from buglight.egress import _coerce_headers
+
+    out = _coerce_headers(
+        {"a": None, "b": 7, "c": True, "d": "x", "e": b"y", "f": ["p", "q"]}
+    )
+    assert "a" not in out  # None is dropped
+    assert out == {"b": "7", "c": "True", "d": "x", "e": b"y", "f": "p, q"}
+
+
+def test_list_header_value_reaches_the_wire_joined(store, tmp_path):
+    """A model can emit a header as a JSON array; httpx rejects a list value.
+    It must be comma-joined, not crash the request before the wire."""
+    seen = {}
+
+    def handler(request):
+        seen["accept"] = request.headers.get("accept")
+        return httpx.Response(200)
+
+    e, _ = mk_egress(store, handler, tmp_path)
+    c = e.send(
+        "GET",
+        "https://acme.test/x",
+        headers={"accept": ["application/json", "text/html"]},
+    )
+    assert c.status == 200
+    assert seen["accept"] == "application/json, text/html"
