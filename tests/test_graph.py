@@ -134,6 +134,18 @@ def test_coverage_bad_reference_is_a_named_refusal(store):
         store.record_coverage("/api/users", "xss", "needs_follow_up", asset_id=999)
 
 
+def test_withdraw_only_an_unclaimed_intent(store):
+    i = store.add_node("intent", "open", {"summary": "probe idor"})
+    store.withdraw_intent(i)
+    assert (
+        store.db.execute("SELECT state FROM node WHERE id=?", (i,)).fetchone()["state"]
+        == "deleted"
+    )
+    # a withdrawn intent is already gone - not withdrawable twice
+    with pytest.raises(StoreError, match="already withdrawn"):
+        store.withdraw_intent(i)
+
+
 def test_lineage(store):
     f = store.record_fact(None, "site runs nginx")
     i = store.add_node("intent", "open", {"summary": "probe nginx misconfig"})

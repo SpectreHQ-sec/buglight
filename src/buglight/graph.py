@@ -346,6 +346,39 @@ class Store:
         self.db.commit()
         return cur.rowcount == 1
 
+    def withdraw_intent(self, node_id: int) -> None:
+        """Retract an intent created in error, moving it to the 'deleted' state
+        the frontier and cold-digest already filter out. Only an unclaimed
+        (open) intent withdraws: once a worker holds the lease the story is the
+        worker's to settle, and a closed intent is already closed. The guard on
+        state in the UPDATE makes it atomic against a claim landing
+        mid-withdraw - the same fence settle and claim share."""
+        row = self.db.execute(
+            "SELECT state FROM node WHERE id=? AND kind='intent'", (node_id,)
+        ).fetchone()
+        if row is None:
+            raise StoreError(f"no intent #{node_id}")
+        if row["state"] == "running":
+            raise StoreError(
+                f"intent #{node_id} is claimed by a worker; only an unclaimed "
+                "intent can be withdrawn"
+            )
+        if row["state"] == "deleted":
+            raise StoreError(f"intent #{node_id} was already withdrawn")
+        if row["state"] != "open":
+            raise StoreError(f"intent #{node_id} is already settled ({row['state']})")
+        cur = self.db.execute(
+            "UPDATE node SET state='deleted', updated_at=? "
+            "WHERE id=? AND kind='intent' AND state='open'",
+            (_now(), node_id),
+        )
+        self.db.commit()
+        if cur.rowcount != 1:
+            raise StoreError(
+                f"intent #{node_id} was just claimed; only an unclaimed intent "
+                "can be withdrawn"
+            )
+
     def reclaim_stale(self) -> int:
         """Reopen intents whose claim expired. The sweeper half of the lease."""
         cur = self.db.execute(

@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 # role -> tool names it may call
 PLANNER_TOOLS = {
     "intent_add",
+    "intent_withdraw",
     "goal_add",
     "goal_prove",
     "fact_record",
@@ -139,6 +140,27 @@ def _str_list(args: dict, name: str) -> list[str]:
     return [str(x).strip() for x in raw if str(x).strip()]
 
 
+# Summaries that carry no work. The planner slips one in when it scaffolds a
+# call it means to fill later; the frontier then holds a stub a worker must
+# burn a claim on. Refused at the door - a mis-created intent is withdrawn, not
+# parked. Compared case-folded and stripped.
+_STUB_SUMMARIES = frozenset(
+    {
+        "placeholder",
+        "tbd",
+        "todo",
+        "stub",
+        "test",
+        "xxx",
+        "n/a",
+        "na",
+        "none",
+        "...",
+        "-",
+    }
+)
+
+
 def _as_int(args: dict, name: str) -> int | None:
     """An optional integer argument. A value that will not parse is a refusal
     the model can read, not an int() crash buried in a stack trace."""
@@ -157,8 +179,14 @@ def intent_add(ctx: WriteContext, args: dict) -> dict:
     if ctx.role not in ("planner", "operator", "harness"):
         raise ToolRefused("only the planner adds intents; record a fact instead")
     _need(args, "summary")
+    summary = str(args["summary"]).strip()
+    if not summary or summary.lower() in _STUB_SUMMARIES:
+        raise ToolRefused(
+            "an intent needs a real summary - what to test and where - not a "
+            "placeholder; fill it in, or do not create the intent"
+        )
     todos = args.get("todos") or []
-    payload = {"summary": args["summary"]}
+    payload = {"summary": summary}
     if args.get("hypothesis"):
         payload["hypothesis"] = args["hypothesis"]
     if todos:
@@ -281,6 +309,24 @@ def intent_settle(ctx: WriteContext, args: dict) -> dict:
         node_id=ctx.intent_id,
     )
     return {"id": ctx.intent_id, "state": args["state"]}
+
+
+def intent_withdraw(ctx: WriteContext, args: dict) -> dict:
+    """Retract an intent created in error. The planner's undo for its own
+    slip: add's inverse, same owner. Fenced like settle - only an unclaimed
+    (open) intent withdraws; once a worker holds the lease the story is the
+    worker's to settle, and a settled intent is already closed."""
+    if ctx.role not in ("planner", "operator", "harness"):
+        raise ToolRefused("only the planner withdraws intents")
+    intent_id = _as_int(args, "intent_id")
+    if intent_id is None:
+        raise ToolRefused("missing required: intent_id")
+    try:
+        ctx.store.withdraw_intent(intent_id)
+    except StoreError as exc:
+        raise ToolRefused(str(exc)) from exc
+    ctx.note("decision", f"intent #{intent_id} withdrawn", node_id=intent_id)
+    return {"id": intent_id, "state": "deleted"}
 
 
 def _fence(ctx: WriteContext) -> None:
@@ -763,6 +809,7 @@ def mailbox_read(ctx: WriteContext, args: dict) -> dict:
 
 HANDLERS = {
     "intent_add": intent_add,
+    "intent_withdraw": intent_withdraw,
     "intent_settle": intent_settle,
     "goal_add": goal_add,
     "goal_close": goal_close,
@@ -858,6 +905,11 @@ SCHEMAS: dict[str, tuple[str, dict]] = {
         "Settle the claimed intent. state: done|blocked|exhausted|stopped; "
         "reason for non-done.",
         _obj({"state": _STR, "reason": _STR}, ["state"]),
+    ),
+    "intent_withdraw": (
+        "Retract an unclaimed intent created in error. Planner only; a "
+        "claimed or settled intent is refused.",
+        _obj({"intent_id": _INT}, ["intent_id"]),
     ),
     "goal_add": (
         "Success criterion. risk_classes feed the coverage-gap ledger "
