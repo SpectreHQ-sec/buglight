@@ -407,8 +407,10 @@ export function subscribeActivity(
   project: string,
   onRow: (row: ActivityRow) => void,
   onError?: () => void,
+  after = 0,
 ): () => void {
-  const es = new EventSource(`/api/projects/${project}/events`);
+  const q = after > 0 ? `?after=${after}` : "";
+  const es = new EventSource(`/api/projects/${project}/events${q}`);
   es.onmessage = (e) => {
     try {
       onRow(JSON.parse(e.data) as ActivityRow);

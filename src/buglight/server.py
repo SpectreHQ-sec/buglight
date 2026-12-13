@@ -15,6 +15,7 @@ import json
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
@@ -22,6 +23,21 @@ from pydantic import BaseModel
 
 from . import queries
 from .project import discover, get_project
+
+if TYPE_CHECKING:
+    from .graph import Store
+
+
+def _events_start(store: Store, after: int) -> int:
+    """Where an SSE activity tail begins. A positive `after` is the caller's
+    cursor - stream only ids above it. `after=0` means the caller gave none,
+    so start at the current newest id: the tail opens at "now" and never
+    replays the whole log (the bug that made Activity stream the entire
+    history back, 50 rows every 2s, on every page open)."""
+    if after > 0:
+        return after
+    row = store.db.execute("SELECT COALESCE(MAX(id), 0) AS m FROM activity").fetchone()
+    return int(row["m"])
 
 
 # Request bodies. Module level on purpose: with `from __future__ import
@@ -634,7 +650,8 @@ def create_app(root: Path | None = None, only: str | None = None) -> FastAPI:
         proj = project_or_404(name)
 
         async def gen():
-            last = after
+            with proj.store() as s:
+                last = _events_start(s, after)
             while True:
                 with proj.store() as s:
                     rows = s.db.execute(
