@@ -1241,6 +1241,9 @@ EXTRA_WORKER_TOOLS = [
                             "x509_sign",
                             "x509_csr",
                             "x509_decode",
+                            "eth_sign",
+                            "eth_sign_typed",
+                            "eth_recover",
                             "b64",
                             "b64url",
                             "hex",
@@ -1258,7 +1261,8 @@ EXTRA_WORKER_TOOLS = [
                     "key": {
                         "description": (
                             "jwt_sign signing key: PEM string, JWK object, or "
-                            "HS secret string."
+                            "HS secret string. eth_sign/eth_sign_typed: 32-byte "
+                            "hex private key."
                         )
                     },
                     "header": {
@@ -1270,7 +1274,8 @@ EXTRA_WORKER_TOOLS = [
                     "kind": {
                         "type": "string",
                         "description": (
-                            "keygen: ec_p256/384/521, rsa2048/3072/4096, ed25519."
+                            "keygen: ec_p256/384/521, rsa2048/3072/4096, "
+                            "ed25519, secp256k1 (returns eth key + address)."
                         ),
                     },
                     "jwk": {"type": "object"},
@@ -1325,6 +1330,32 @@ EXTRA_WORKER_TOOLS = [
                     "serial": {
                         "type": "integer",
                         "description": "x509 serial; random when omitted.",
+                    },
+                    "typed_data": {
+                        "type": "object",
+                        "description": (
+                            "eth_sign_typed/eth_recover EIP-712 payload: types, "
+                            "primaryType, domain, message."
+                        ),
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": (
+                            "eth_sign/eth_recover EIP-191 personal_sign message "
+                            "as text."
+                        ),
+                    },
+                    "message_hex": {
+                        "type": "string",
+                        "description": "eth_sign/eth_recover message as hex.",
+                    },
+                    "digest_hex": {
+                        "type": "string",
+                        "description": "eth_recover pre-hashed 32-byte digest, hex.",
+                    },
+                    "signature": {
+                        "type": "string",
+                        "description": "eth_recover 65-byte signature r||s||v, hex.",
                     },
                 },
                 "required": ["op"],
