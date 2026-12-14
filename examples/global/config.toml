@@ -15,9 +15,9 @@ model = "gpt-5"
 base_url = "https://api.openai.com/v1"
 api_key = "REPLACE_ME"
 
-[llm.backup]                         # failover target for a chain "default,backup"
-provider = "openai"
-model = "gpt-5-mini"
+[llm.cheap]                          # a cheaper model for the bulk of worker runs;
+provider = "openai"                  # nicks are arbitrary - define as many as you
+model = "gpt-5-mini"                 # like and wire them to roles in run.toml
 base_url = "https://api.openai.com/v1"
 api_key = "REPLACE_ME"
 

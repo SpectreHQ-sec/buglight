@@ -3,8 +3,9 @@
 # flag to `buglight run` overrides the matching value here. The values below
 # are the defaults, shown filled in so the options are visible.
 
-planner = "default"             # [llm.<nick>], or a failover chain "default,backup"
-worker = "default,backup"       # worker model; a chain is tried in order
+planner = "default"             # [llm.<nick>] from the global roster
+worker = "cheap"                # a different nick for the bulk work; a chain like
+                                #   "cheap,default" fails over if the first errors
 tool_filter = "local"           # [llm.<nick>] that trims noisy tool output; "" = off
 tool_filter_min_chars = 1500    # results shorter than this ride unfiltered
 workers = 2                     # parallel workers per tour
