@@ -1415,6 +1415,38 @@ EXTRA_WORKER_TOOLS = [
 ]
 
 
+# Worker tools that exist only when the project configures a [sandbox]: a
+# no-net container the worker runs host tools in. The engine appends these to
+# the roster only when a sandbox is configured, and that is fixed for a run, so
+# the roster stays prefix-cache stable. Kept apart from EXTRA_WORKER_TOOLS,
+# which are always on.
+SANDBOX_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "sandbox_exec",
+            "description": (
+                "Run a shell command in the project sandbox: a no-network "
+                "container, source read-only at /src, scratch at /work "
+                "(persists between calls). Host tooling the named ops miss - "
+                "jq, build an OSS checkout, keygen, wallets. Offline: reaching "
+                "the target is http_request. stdout+stderr, capped."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "command": {
+                        "type": "string",
+                        "description": "bash -lc command line; runs at /work.",
+                    },
+                },
+                "required": ["command"],
+            },
+        },
+    },
+]
+
+
 def wire_chars(role: str) -> int:
     """Characters of tool schema one call of this role carries on the wire -
     the static tax, billed inside prompt_tokens on every call (a provider's

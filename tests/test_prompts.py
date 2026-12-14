@@ -15,7 +15,7 @@ from pathlib import Path
 
 import buglight
 from buglight import prompts
-from buglight.tools import EXTRA_WORKER_TOOLS, SCHEMAS, specs_for
+from buglight.tools import EXTRA_WORKER_TOOLS, SANDBOX_TOOLS, SCHEMAS, specs_for
 
 TOOL_WORDS = re.compile(r"\b[a-z]+_[a-z_]+\b")
 
@@ -192,6 +192,14 @@ def test_model_facing_text_is_dry():
         for field, spec in fn.get("parameters", {}).get("properties", {}).items():
             if isinstance(spec, dict) and spec.get("description"):
                 faces.append((f"EXTRA.{fn['name']}.{field}", spec["description"], 160))
+    for tool in SANDBOX_TOOLS:
+        fn = tool["function"]
+        faces.append((f"SANDBOX.{fn['name']}", fn.get("description", ""), 320))
+        for field, spec in fn.get("parameters", {}).get("properties", {}).items():
+            if isinstance(spec, dict) and spec.get("description"):
+                faces.append(
+                    (f"SANDBOX.{fn['name']}.{field}", spec["description"], 160)
+                )
     src = (Path(buglight.__file__).parent / "mcp_server.py").read_text()
     for node in ast.walk(ast.parse(src)):
         if not isinstance(node, ast.FunctionDef) or not node.body:

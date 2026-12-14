@@ -32,7 +32,7 @@ from concurrent.futures import TimeoutError as FuturesTimeout
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from . import crypto, ct, prompts, queries, untrusted
+from . import crypto, ct, prompts, queries, sandbox, untrusted
 from .compactor import Compactor
 from .egress import BODY_LIMIT, Egress, IdentityUnknown, ScopeViolation, exchange_digest
 from .graph import Store
@@ -40,7 +40,14 @@ from .llm import LLMClient, LLMError, Usage
 from .project import Project
 from .scope import decide
 from .tool_filter import ToolFilter
-from .tools import EXTRA_WORKER_TOOLS, ToolRefused, WriteContext, call, specs_for
+from .tools import (
+    EXTRA_WORKER_TOOLS,
+    SANDBOX_TOOLS,
+    ToolRefused,
+    WriteContext,
+    call,
+    specs_for,
+)
 
 if TYPE_CHECKING:
     from .oast import OASTPool
@@ -116,6 +123,9 @@ class Engine:
         self.project = project
         self.cfg = config or EngineConfig()
         self.store: Store = project.store()
+        # the project's [sandbox] (a no-net container for host-tool compute),
+        # read once so the worker roster stays stable for the run
+        self._sandbox = self._resolve_sandbox()
         # the planner and worker run on their own models; the planner model also
         # drives cold-digest compression (it shapes the planner's situation)
         self.planner_llm = planner_llm
@@ -311,6 +321,19 @@ class Engine:
             shut.discard("retest_verdict")
         return shut
 
+    def _resolve_sandbox(self) -> tuple[str, str] | None:
+        """The project's [sandbox], read once at start so the roster stays
+        stable for the run - a tools array that changes mid-conversation
+        re-prices the whole history at full input rate. None when unconfigured;
+        the sandbox tools then never reach the wire."""
+        try:
+            cfg = self.project.config()
+        except Exception:
+            return None
+        if not cfg.sandbox_container:
+            return None
+        return (cfg.sandbox_container, cfg.sandbox_runtime or "docker")
+
     def _planner_once(self) -> bool:
         """Run one planner round. Returns True when the round ran (quiet or
         not) so the caller advances the plan markers; False when a transient
@@ -496,7 +519,8 @@ class Engine:
                 intent_id=nid,
                 messages=messages,
                 tools=specs_for("worker", hidden=self._shut_doors())
-                + EXTRA_WORKER_TOOLS,
+                + EXTRA_WORKER_TOOLS
+                + (SANDBOX_TOOLS if self._sandbox else []),
             )
             if not reply.tool_calls:
                 if not wrapping:
@@ -563,6 +587,16 @@ class Engine:
         ov = queries.overview(self.store, name=self.project.name, brief=True)
         ov["scope"] = self._scope_brief()
         ov["budget"] = self._budget_brief()
+        if self._sandbox:
+            # the offline host-tool lane, announced only when configured so a
+            # project without one carries nothing; the sandbox_exec schema holds
+            # the contract, this is the "it exists" signal next to scope/budget
+            ov["sandbox"] = {
+                "exec": "sandbox_exec",
+                "net": "none",
+                "src": "/src read-only",
+                "work": "/work scratch, persists between calls",
+            }
         if ctx is not None:
             # what the thread was briefed with: graph_brief diffs against it
             ctx.opening = ov
@@ -611,6 +645,7 @@ class Engine:
                 "dns_resolve",
                 "ct_subdomains",
                 "crypto",
+                "sandbox_exec",
                 "graph_brief",
                 "traffic_get",
                 "node_read",
@@ -670,7 +705,21 @@ class Engine:
             )
         if tc.name == "node_read":
             return queries.node_detail(self.store, _need_int(args, "id"))
+        if tc.name == "sandbox_exec":
+            return self._sandbox_exec(args)
         raise AssertionError("unreachable")
+
+    def _sandbox_exec(self, args: dict) -> dict:
+        """Run one command in the project's no-net sandbox container. Refused
+        when none is configured - the tool is not on the wire then, so this is
+        the guard for a harness that calls it regardless."""
+        if not self._sandbox:
+            raise ToolRefused(
+                "no sandbox for this project - set [sandbox] container in "
+                "config/config.toml and start the container"
+            )
+        container, runtime = self._sandbox
+        return sandbox.run(container, runtime, args.get("command"))
 
     def _dns_resolve(self, hosts: Any) -> dict:
         """Resolve a batch of hostnames in one turn - the cheap filter before

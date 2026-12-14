@@ -202,6 +202,8 @@ class ProjectAccess:
     egress_headers: dict[str, str] = field(default_factory=dict)
     egress_proxy: str = ""  # nick into the global [proxy.*]; "" = direct
     tz: str = ""  # IANA zone the engine stamps timestamps in; "" = system
+    sandbox_container: str = ""  # a no-net container the worker execs into; "" = none
+    sandbox_runtime: str = "docker"  # the CLI buglight shells out to: docker | podman
 
 
 @dataclass(frozen=True)
@@ -224,6 +226,11 @@ class Config:
     # IANA zone the engine stamps the store in ("" = system); applied to the
     # process at run start, so the store, the UI and the agent read one clock
     tz: str = ""
+    # the project's sandbox: a no-net container the worker runs host tools in.
+    # container "" means no sandbox (its tools are not offered); runtime is the
+    # CLI the workbench execs with (docker | podman)
+    sandbox_container: str = ""
+    sandbox_runtime: str = "docker"
 
 
 CONFIG_DIR = "config"  # the project's visible config folder
@@ -232,7 +239,7 @@ CONFIG_FILE = "config.toml"  # inside <project>/config/
 # the sections the global file owns (refused in a project file)
 GLOBAL_SECTIONS = ("workspace", "llm", "identity", "mailbox", "oast", "proxy")
 # the sections a project owns (refused in the global file)
-PROJECT_SECTIONS = ("access", "egress", "project")
+PROJECT_SECTIONS = ("access", "egress", "project", "sandbox")
 
 GLOBAL_TEMPLATE = """\
 # ~/.config/buglight/config.toml - every account and key, shared across
@@ -299,6 +306,10 @@ PROJECT_TEMPLATE = """\
 #
 # Which models run (planner, worker, tool filter) is a dial, not an account:
 # set it in config/run.toml, not here.
+
+# [sandbox]                         # a no-net container the worker runs host
+# container = "buglight-sbx-acme"   # tools in (jq, keygen, build an OSS checkout)
+# runtime = "docker"                # docker | podman; the operator runs it
 """
 
 
@@ -526,6 +537,21 @@ def load(path: Path) -> ProjectAccess:
                 "(an IANA name like 'Europe/Warsaw')"
             ) from exc
 
+    # [sandbox] names a no-net container the worker execs host tools in. An
+    # empty container means no sandbox - the tools are not offered. runtime is
+    # the CLI the workbench shells out to; only docker and podman are accepted.
+    sandbox = _table(p, doc, "sandbox", "sandbox")
+    _known(p, sandbox, "sandbox", {"container", "runtime"})
+    sandbox_container = sandbox.get("container", "")
+    if not isinstance(sandbox_container, str):
+        raise ConfigError(f"{p}: sandbox.container: value must be a string")
+    sandbox_runtime = sandbox.get("runtime", "docker")
+    if sandbox_runtime not in ("docker", "podman"):
+        raise ConfigError(
+            f"{p}: sandbox.runtime: must be 'docker' or 'podman', got "
+            f"{sandbox_runtime!r}"
+        )
+
     return ProjectAccess(
         path=p,
         identities=identities,
@@ -534,6 +560,8 @@ def load(path: Path) -> ProjectAccess:
         egress_headers=egress_headers,
         egress_proxy=proxy,
         tz=tz,
+        sandbox_container=sandbox_container,
+        sandbox_runtime=sandbox_runtime,
     )
 
 
@@ -575,6 +603,8 @@ def resolve(access: ProjectAccess, ws: Workspace) -> Config:
         egress_headers=access.egress_headers,
         egress_proxy_url=proxy_url,
         tz=access.tz,
+        sandbox_container=access.sandbox_container,
+        sandbox_runtime=access.sandbox_runtime,
     )
 
 
@@ -626,6 +656,13 @@ def _dump_access(access: ProjectAccess) -> str:
         ]
     if access.tz:
         lines += ["", "[project]", f"tz = {toml_str(access.tz)}"]
+    if access.sandbox_container:
+        lines += [
+            "",
+            "[sandbox]",
+            f"container = {toml_str(access.sandbox_container)}",
+            f"runtime = {toml_str(access.sandbox_runtime)}",
+        ]
     return "\n".join(lines) + "\n"
 
 

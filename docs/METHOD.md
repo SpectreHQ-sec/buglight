@@ -72,6 +72,18 @@ ours are `node`/`edge`/`anchor`/`coverage` and "buglight").
   to contain. The alternative measured on a wallet/OIDC target was a
   worker stuck replaying documented samples, so every crypto-gated direction
   dead-ended at "invalid signature".
+- **The sandbox is open-ended host compute, kept off the wire.** For the tooling
+  the named ops do not cover - `jq` over a captured corpus, building or running
+  an OSS checkout to read it, ad-hoc key or wallet generation - the worker runs
+  a shell command in a container the operator supplies: `sandbox_exec`. It is
+  opt-in and gated: on the roster only when the project's `config/config.toml`
+  names a `[sandbox]` container, and fixed for the run so the tools array stays
+  prefix-cache stable. The container runs with no network (`docker`/`podman
+  --network none`, source read-only at /src, scratch at /work that persists
+  between calls), so the lane adds capability without adding an exit: nothing it
+  does reaches the wire, and `http_request` stays the one audited door to the
+  target. buglight does not manage the container - the operator starts it and
+  names it; buglight only execs into it.
 
 ## 3. Write-back gates (carry - these are the anti-slop core)
 
