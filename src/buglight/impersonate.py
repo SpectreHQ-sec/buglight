@@ -23,6 +23,7 @@ from __future__ import annotations
 import threading
 
 import httpx
+from curl_cffi import CurlHttpVersion
 from curl_cffi import requests as cffi
 from curl_cffi.requests.exceptions import (
     ConnectionError as CffiConnectionError,
@@ -86,6 +87,13 @@ class ImpersonateTransport(httpx.BaseTransport):
         to = request.extensions.get("timeout") or {}
         timeout = (to.get("connect") or 30.0, to.get("read") or 30.0)
         body = request.read()
+        # Chrome negotiates HTTP/2 only over TLS (ALPN). Over cleartext http://
+        # it speaks HTTP/1.1 - it never sends an h2 prior-knowledge preface. The
+        # impersonation defaults to HTTP/2, which an HTTP/1.1-only origin answers
+        # with an empty reply, so a plain-http target (a lab, an http-only
+        # endpoint) would get zero traffic. None lets the impersonation pick its
+        # native version (h2 over TLS); http pins HTTP/1.1, matching the browser.
+        http_version = CurlHttpVersion.V1_1 if request.url.scheme == "http" else None
         try:
             r = self._session().request(
                 request.method,
@@ -93,6 +101,7 @@ class ImpersonateTransport(httpx.BaseTransport):
                 content=body or None,
                 headers=self._forward_headers(request),
                 impersonate=IMPERSONATE,
+                http_version=http_version,
                 proxy=self._proxy,
                 verify=self._verify,
                 allow_redirects=False,  # Egress decides what a redirect means
