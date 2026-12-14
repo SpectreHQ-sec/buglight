@@ -1,0 +1,22 @@
+# Keep the build context small and the UI build reproducible: node_modules and
+# any stale local UI bundle are rebuilt inside the image by the hatch hook.
+# .gitignore must stay in the context: the hatchling wheel build reads it (via
+# pathspec, no git needed) to leave the generated src/buglight/web out of the
+# normal file walk, so the hook's force-include is the only source of the bundle.
+.git
+.github
+**/__pycache__
+**/*.py[cod]
+.venv
+venv
+dist
+build
+*.egg-info
+.ruff_cache
+.pytest_cache
+.mypy_cache
+web/node_modules
+src/buglight/web
+docs/assets
+Dockerfile
+.dockerignore

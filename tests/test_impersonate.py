@@ -107,6 +107,23 @@ def test_httpx_default_headers_are_stripped_not_the_engines(monkeypatch):
     t.close()
 
 
+def test_cleartext_http_is_pinned_to_http1_tls_left_to_impersonation(monkeypatch):
+    # Chrome speaks HTTP/1.1 over cleartext (no h2 prior-knowledge); the
+    # impersonation default (HTTP/2) makes an HTTP/1.1 origin reply empty, so a
+    # plain-http target would get zero traffic. https is left to negotiate h2.
+    from curl_cffi import CurlHttpVersion
+
+    seen = _record(monkeypatch, resp=_FakeResp(200, [], b""))
+    t = ImpersonateTransport()
+    t.handle_request(httpx.Request("GET", "http://acme.test/x"))
+    assert seen["http_version"] == CurlHttpVersion.V1_1
+
+    seen = _record(monkeypatch, resp=_FakeResp(200, [], b""))
+    t.handle_request(httpx.Request("GET", "https://acme.test/x"))
+    assert seen["http_version"] is None
+    t.close()
+
+
 @pytest.mark.parametrize(
     "cffi_exc, httpx_exc",
     [
