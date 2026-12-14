@@ -90,6 +90,17 @@ class Project:
         return self.config_dir / "scope.toml"
 
     @property
+    def sandbox_source_path(self) -> Path:
+        """Read-only source the sandbox mounts at /src: the operator clones
+        in-scope open-source repos here; the agent never fetches them."""
+        return self.path / "source"
+
+    @property
+    def sandbox_work_path(self) -> Path:
+        """Writable scratch the sandbox mounts at /work; persists between calls."""
+        return self.path / "work"
+
+    @property
     def config_path(self) -> Path:
         return config_mod.project_config_path(self.path)
 

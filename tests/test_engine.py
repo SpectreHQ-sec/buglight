@@ -647,6 +647,25 @@ def test_opening_is_compact_and_clockless(project):
     assert '"intent"' in text and '"situation"' in text  # the shape stands
 
 
+def test_opening_announces_the_sandbox_when_configured(project):
+    """A configured [sandbox] is announced in the opening next to scope and
+    budget, so the worker learns the offline lane exists without hunting the
+    roster. The sandbox_exec schema carries the contract; this is the signal."""
+    project.config_path.write_text("[sandbox]\nenabled = true\n")
+    engine = make_engine(project, FakeLLM())
+    _system, opening = engine._worker_opening({"id": 1, "payload": {"summary": "s"}})
+    assert '"sandbox"' in opening["content"]
+    assert "sandbox_exec" in opening["content"]
+
+
+def test_opening_omits_the_sandbox_when_unconfigured(project):
+    """No [sandbox], no mention - the lane is opt-in and a project without one
+    pays nothing for it on the wire."""
+    engine = make_engine(project, FakeLLM())
+    _system, opening = engine._worker_opening({"id": 1, "payload": {"summary": "s"}})
+    assert '"sandbox"' not in opening["content"]
+
+
 def test_the_exchange_is_kept_by_default(project):
     """llm trace is on by default: a metering-only run cannot be audited
     after the fact - the trace is the readable face of what the model was

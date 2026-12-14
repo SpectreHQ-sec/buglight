@@ -59,19 +59,25 @@ ours are `node`/`edge`/`anchor`/`coverage` and "buglight").
   scope-checked (a `*.x` wildcard lets the apex through to find its subdomains),
   and only parsed names return, so the recon source is never a path the agent
   can redirect or exfiltrate through.
-- **Crypto is compute the worker can run, not maths it must fake.** A target
-  that gates on a signed client attestation, DPoP proof, proof-of-possession or
-  an encrypted (JWE) request object is unreachable by a model signing by hand.
-  The `crypto` tool (one op-dispatch: `jwt_sign`/`jwt_decode`, `jwe_encrypt`,
-  `keygen`, `jwk_to_pem`/`pem_to_jwk`, X.509 `x509_selfsign`/`x509_sign`/
-  `x509_csr`/`x509_decode` for the x5c certificate chains an attestation gate
-  demands, secp256k1/Ethereum `eth_sign` (EIP-191), `eth_sign_typed` (EIP-712)
-  and `eth_recover` for the signature-gated validator and bridge write routes a
-  web3 target demands, `b64`/`b64url`/`hex`, `hash`/`hmac`) runs it locally -
-  pure compute, no network, no sandbox needed because there is no side effect
-  to contain. The alternative measured on a wallet/OIDC target was a
-  worker stuck replaying documented samples, so every crypto-gated direction
-  dead-ended at "invalid signature".
+- **The sandbox is compute the worker runs, not maths it must fake - and it is
+  kept off the wire.** A target that gates on a signed client attestation, DPoP
+  proof, proof-of-possession, encrypted (JWE) request object or an EIP-712 web3
+  signature is unreachable by a model signing by hand; so is `jq` over a
+  captured corpus, building or reading an OSS checkout, or ad-hoc key and wallet
+  generation. For all of it the worker runs a shell command via `sandbox_exec`,
+  reaching the host's own tooling (`openssl`, `python`, `jq`, a language
+  toolchain - whatever the host has). The alternative measured on a wallet/OIDC
+  target was a worker stuck replaying documented samples, every crypto-gated
+  direction dead-ended at "invalid signature". It is opt-in and gated: on the
+  roster only when the project's `config/config.toml` sets
+  `[sandbox] enabled = true`, and fixed for the run so the tools array stays
+  prefix-cache stable. The command runs in a bubblewrap jail built from an
+  allowlist (the host's tools read-only, project `source` read-only at /src,
+  `work` read-write at /work that persists between calls) with no network
+  namespace, so the operator's home, keys and the global config are absent by
+  construction and nothing the command does reaches the wire - `http_request`
+  stays the one audited door to the target. No image, no daemon, no root: an
+  unprivileged user namespace, the mechanism Flatpak uses.
 
 ## 3. Write-back gates (carry - these are the anti-slop core)
 

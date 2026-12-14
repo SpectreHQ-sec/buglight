@@ -1216,155 +1216,6 @@ EXTRA_WORKER_TOOLS = [
     {
         "type": "function",
         "function": {
-            "name": "crypto",
-            "description": (
-                "Local crypto compute, no network: mint and inspect JWS/JWE, "
-                "build and read X.509 certs (x5c), generate keys, convert "
-                "JWK/PEM, encode, hash. For the signed tokens a target "
-                "mandates - attestations, DPoP, proof-of-possession, JWE "
-                "request objects. Keys made or supplied here; nothing sent. "
-                "op selects the operation."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "op": {
-                        "type": "string",
-                        "enum": [
-                            "jwt_sign",
-                            "jwt_decode",
-                            "jwe_encrypt",
-                            "keygen",
-                            "jwk_to_pem",
-                            "pem_to_jwk",
-                            "x509_selfsign",
-                            "x509_sign",
-                            "x509_csr",
-                            "x509_decode",
-                            "eth_sign",
-                            "eth_sign_typed",
-                            "eth_recover",
-                            "b64",
-                            "b64url",
-                            "hex",
-                            "hash",
-                            "hmac",
-                        ],
-                    },
-                    "alg": {
-                        "type": "string",
-                        "description": (
-                            "jwt_sign: HS/RS/PS/ES 256-512 or EdDSA. "
-                            "jwe_encrypt: ECDH-ES. hash/hmac: sha256-512."
-                        ),
-                    },
-                    "key": {
-                        "description": (
-                            "jwt_sign signing key: PEM string, JWK object, or "
-                            "HS secret string. eth_sign/eth_sign_typed: 32-byte "
-                            "hex private key."
-                        )
-                    },
-                    "header": {
-                        "type": "object",
-                        "description": "Extra JWS/JWE protected-header fields.",
-                    },
-                    "claims": {"type": "object", "description": "JWT payload."},
-                    "token": {"type": "string"},
-                    "kind": {
-                        "type": "string",
-                        "description": (
-                            "keygen: ec_p256/384/521, rsa2048/3072/4096, "
-                            "ed25519, secp256k1 (returns eth key + address)."
-                        ),
-                    },
-                    "jwk": {"type": "object"},
-                    "pem": {"type": "string"},
-                    "recipient_jwk": {"type": "object"},
-                    "recipient_pem": {"type": "string"},
-                    "enc": {
-                        "type": "string",
-                        "description": "jwe_encrypt content alg: A128/192/256GCM.",
-                    },
-                    "plaintext": {"type": "string"},
-                    "apu": {"type": "string"},
-                    "apv": {"type": "string"},
-                    "data": {"type": "string"},
-                    "mode": {
-                        "type": "string",
-                        "description": "b64/b64url/hex: encode or decode.",
-                    },
-                    "subject": {
-                        "description": (
-                            "x509 subject: {CN,O,OU,C,ST,L,...} object or a "
-                            "bare CN string."
-                        )
-                    },
-                    "cert": {
-                        "type": "string",
-                        "description": (
-                            "x509_decode input: PEM or base64-DER (an x5c item)."
-                        ),
-                    },
-                    "ca_key": {"description": "x509_sign issuer key: PEM or JWK."},
-                    "ca_cert": {
-                        "type": "string",
-                        "description": "x509_sign issuer cert: PEM or base64-DER.",
-                    },
-                    "subject_public_key": {
-                        "description": "x509_sign leaf public key: PEM or JWK."
-                    },
-                    "san": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": "x509 subjectAltName DNS entries.",
-                    },
-                    "days": {
-                        "type": "integer",
-                        "description": "x509 validity in days; default 365.",
-                    },
-                    "is_ca": {
-                        "type": "boolean",
-                        "description": "x509 basicConstraints CA flag.",
-                    },
-                    "serial": {
-                        "type": "integer",
-                        "description": "x509 serial; random when omitted.",
-                    },
-                    "typed_data": {
-                        "type": "object",
-                        "description": (
-                            "eth_sign_typed/eth_recover EIP-712 payload: types, "
-                            "primaryType, domain, message."
-                        ),
-                    },
-                    "message": {
-                        "type": "string",
-                        "description": (
-                            "eth_sign/eth_recover EIP-191 personal_sign message "
-                            "as text."
-                        ),
-                    },
-                    "message_hex": {
-                        "type": "string",
-                        "description": "eth_sign/eth_recover message as hex.",
-                    },
-                    "digest_hex": {
-                        "type": "string",
-                        "description": "eth_recover pre-hashed 32-byte digest, hex.",
-                    },
-                    "signature": {
-                        "type": "string",
-                        "description": "eth_recover 65-byte signature r||s||v, hex.",
-                    },
-                },
-                "required": ["op"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
             "name": "graph_brief",
             "description": (
                 "The situation now: counts, the live queue, recent facts "
@@ -1409,6 +1260,36 @@ EXTRA_WORKER_TOOLS = [
                 "type": "object",
                 "properties": {"id": {"type": "integer"}},
                 "required": ["id"],
+            },
+        },
+    },
+]
+
+# Gated separately from EXTRA_WORKER_TOOLS: on the worker roster only when the
+# project enables a [sandbox]. The engine resolves that once at start, so the
+# tools array still rides the provider prefix cache unchanged for the run.
+SANDBOX_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "sandbox_exec",
+            "description": (
+                "Run a shell command in the project sandbox: a no-network "
+                "bubblewrap jail with the host's installed tools, source "
+                "read-only at /src, scratch at /work (persists between calls). "
+                "For compute the named ops miss - jq, openssl, build an OSS "
+                "checkout, keygen. Offline: reaching the target is http_request. "
+                "stdout+stderr, capped."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "command": {
+                        "type": "string",
+                        "description": "bash -lc command line; runs at /work.",
+                    }
+                },
+                "required": ["command"],
             },
         },
     },

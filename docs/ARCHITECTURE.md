@@ -111,7 +111,7 @@ flowchart TB
   Q -->|yes| ADD["Add intents, at most 4<br/>summary + hypothesis + lineage"]
   Q -->|covered / waiting| DONE(["Goals met or budget spent"])
   ADD --> CLAIM["Worker claims an open intent<br/>lease + heartbeat"]
-  CLAIM --> EXPLORE["Worker explores<br/>http_request / dns_resolve / crypto<br/>reads traffic and nodes first"]
+  CLAIM --> EXPLORE["Worker explores<br/>http_request / dns_resolve / sandbox_exec<br/>reads traffic and nodes first"]
   EXPLORE --> WRITE["Write back as you discover<br/>assets, facts, findings, coverage"]
   WRITE --> SETTLE["Settle intent<br/>done / exhausted / blocked"]
   SETTLE --> FOLD["Cold settled nodes fold into digests<br/>to keep planner context small"]
@@ -197,12 +197,14 @@ sequenceDiagram
 ## 6. Extending buglight (adding a tool)
 
 Every capability the worker or planner has is one typed tool in `tools.py`.
-There is no shell and no arbitrary code execution - a capability is a tool or it
-does not exist.
+The one place arbitrary code runs is the opt-in sandbox, and only inside a
+no-network jail; everywhere else a capability is a tool or it does not exist.
 
-- **Pure-compute capabilities** (crypto, encoding, hashing) go as one
-  op-dispatch tool with an `op` field, not one tool per operation, so the tool
-  schema cost is paid once. See `crypto` in `tools.py` and `crypto.py`.
+- **Open-ended host compute** (crypto, encoding, building or reading a checkout)
+  is not one tool per operation: the opt-in `[sandbox]` gives the worker
+  `sandbox_exec`, a shell command run in a no-network bubblewrap jail that
+  reaches the host's own tools. See `sandbox_exec` in `tools.py` and
+  `sandbox.py`.
 - **A new tool is:** a schema in `tools.py` (name, fields, a short spec-only
   description) and a handler. Model-facing text is dry and length-capped -
   `tests/test_prompts.py::test_model_facing_text_is_dry` enforces it.

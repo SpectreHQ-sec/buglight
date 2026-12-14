@@ -202,6 +202,7 @@ class ProjectAccess:
     egress_headers: dict[str, str] = field(default_factory=dict)
     egress_proxy: str = ""  # nick into the global [proxy.*]; "" = direct
     tz: str = ""  # IANA zone the engine stamps timestamps in; "" = system
+    sandbox_enabled: bool = False  # the no-net bwrap compute lane is opt-in
 
 
 @dataclass(frozen=True)
@@ -224,6 +225,9 @@ class Config:
     # IANA zone the engine stamps the store in ("" = system); applied to the
     # process at run start, so the store, the UI and the agent read one clock
     tz: str = ""
+    # whether the project offers the no-network bwrap sandbox (sandbox_exec);
+    # resolved once at engine start so the worker roster stays prefix-cache stable
+    sandbox_enabled: bool = False
 
 
 CONFIG_DIR = "config"  # the project's visible config folder
@@ -232,7 +236,7 @@ CONFIG_FILE = "config.toml"  # inside <project>/config/
 # the sections the global file owns (refused in a project file)
 GLOBAL_SECTIONS = ("workspace", "llm", "identity", "mailbox", "oast", "proxy")
 # the sections a project owns (refused in the global file)
-PROJECT_SECTIONS = ("access", "egress", "project")
+PROJECT_SECTIONS = ("access", "egress", "project", "sandbox")
 
 GLOBAL_TEMPLATE = """\
 # ~/.config/buglight/config.toml - every account and key, shared across
@@ -296,6 +300,12 @@ PROJECT_TEMPLATE = """\
 
 # [project]                         # this engagement's own non-secret dials
 # tz = "Europe/Warsaw"              # IANA zone for stored timestamps; unset = system
+
+# [sandbox]                         # a no-network bwrap shell for host tooling
+# Opt-in. Gives the worker sandbox_exec: run jq, openssl, crypto, or build and
+# read a source checkout in a bubblewrap jail with no network. Source mounts at
+# <project>/source, scratch at <project>/work.
+# enabled = false                   # flip to true to turn the sandbox on
 #
 # Which models run (planner, worker, tool filter) is a dial, not an account:
 # set it in config/run.toml, not here.
@@ -482,7 +492,8 @@ def load(path: Path) -> ProjectAccess:
     if stray:
         names = ", ".join(f"[{s}]" for s in stray)
         raise ConfigError(
-            f"{p}: {names}: a project config holds [access], [egress] and [project]"
+            f"{p}: {names}: a project config holds [access], [egress], "
+            "[project] and [sandbox]"
         )
 
     access = _table(p, doc, "access", "access")
@@ -526,6 +537,14 @@ def load(path: Path) -> ProjectAccess:
                 "(an IANA name like 'Europe/Warsaw')"
             ) from exc
 
+    # [sandbox] offers the no-network bwrap compute lane. One bool; the paths
+    # are conventional (<project>/source, <project>/work), not dials.
+    sandbox = _table(p, doc, "sandbox", "sandbox")
+    _known(p, sandbox, "sandbox", {"enabled"})
+    sandbox_enabled = sandbox.get("enabled", False)
+    if not isinstance(sandbox_enabled, bool):
+        raise ConfigError(f"{p}: sandbox.enabled: value must be true or false")
+
     return ProjectAccess(
         path=p,
         identities=identities,
@@ -534,6 +553,7 @@ def load(path: Path) -> ProjectAccess:
         egress_headers=egress_headers,
         egress_proxy=proxy,
         tz=tz,
+        sandbox_enabled=sandbox_enabled,
     )
 
 
@@ -575,6 +595,7 @@ def resolve(access: ProjectAccess, ws: Workspace) -> Config:
         egress_headers=access.egress_headers,
         egress_proxy_url=proxy_url,
         tz=access.tz,
+        sandbox_enabled=access.sandbox_enabled,
     )
 
 
@@ -626,6 +647,8 @@ def _dump_access(access: ProjectAccess) -> str:
         ]
     if access.tz:
         lines += ["", "[project]", f"tz = {toml_str(access.tz)}"]
+    if access.sandbox_enabled:
+        lines += ["", "[sandbox]", "enabled = true"]
     return "\n".join(lines) + "\n"
 
 

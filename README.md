@@ -65,6 +65,12 @@ docker run --rm -p 8733:8733 \
 The default command is `serve --host 0.0.0.0`; any trailing argument
 (`init acme`, `run acme`, ...) runs that buglight subcommand instead.
 
+The image bundles `bubblewrap` and the host tools (`jq`, `ripgrep`, `openssl`,
+plus Python JOSE/Ethereum libs) that the opt-in sandbox runs. Using the sandbox
+inside the container needs `--privileged` - bubblewrap builds a nested namespace
+and mounts its own `/proc`, which Docker blocks by default. From a plain pip
+install on the host the sandbox runs cleanly with no such flag.
+
 ## How it works
 
 An event-driven planner emits exploration intents; workers execute them against
