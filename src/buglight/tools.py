@@ -1414,6 +1414,36 @@ EXTRA_WORKER_TOOLS = [
     },
 ]
 
+# Gated separately from EXTRA_WORKER_TOOLS: on the worker roster only when the
+# project enables a [sandbox]. The engine resolves that once at start, so the
+# tools array still rides the provider prefix cache unchanged for the run.
+SANDBOX_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "sandbox_exec",
+            "description": (
+                "Run a shell command in the project sandbox: a no-network "
+                "bubblewrap jail with the host's installed tools, source "
+                "read-only at /src, scratch at /work (persists between calls). "
+                "For compute the named ops miss - jq, openssl, build an OSS "
+                "checkout, keygen. Offline: reaching the target is http_request. "
+                "stdout+stderr, capped."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "command": {
+                        "type": "string",
+                        "description": "bash -lc command line; runs at /work.",
+                    }
+                },
+                "required": ["command"],
+            },
+        },
+    },
+]
+
 
 def wire_chars(role: str) -> int:
     """Characters of tool schema one call of this role carries on the wire -

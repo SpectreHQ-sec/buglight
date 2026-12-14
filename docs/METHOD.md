@@ -72,6 +72,18 @@ ours are `node`/`edge`/`anchor`/`coverage` and "buglight").
   to contain. The alternative measured on a wallet/OIDC target was a
   worker stuck replaying documented samples, so every crypto-gated direction
   dead-ended at "invalid signature".
+- **The sandbox is open-ended host compute, kept off the wire.** For the tooling
+  the named ops do not cover - `jq` over a captured corpus, building or reading
+  an OSS checkout, `openssl` or ad-hoc key generation - the worker runs a shell
+  command via `sandbox_exec`. It is opt-in and gated: on the roster only when
+  the project's `config/config.toml` sets `[sandbox] enabled = true`, and fixed
+  for the run so the tools array stays prefix-cache stable. The command runs in
+  a bubblewrap jail built from an allowlist (the host's tools read-only, project
+  `source` read-only at /src, `work` read-write at /work that persists between
+  calls) with no network namespace, so the operator's home, keys and the global
+  config are absent by construction and nothing the command does reaches the
+  wire - `http_request` stays the one audited door to the target. No image, no
+  daemon, no root: an unprivileged user namespace, the mechanism Flatpak uses.
 
 ## 3. Write-back gates (carry - these are the anti-slop core)
 

@@ -188,7 +188,13 @@ graph write ──> debounced wake ──> planner round
   maths on the already-present `cryptography`, no network and no side effect, so
   a protocol target that mandates a signed client attestation, DPoP or encrypted
   request object can be *executed*, not just described. New compute capability
-  is a new `op`, never a new tool: the schema cost is paid once.
+  is a new `op`, never a new tool: the schema cost is paid once. For open-ended
+  host compute - `jq`, `openssl`, building or reading an OSS checkout - a project
+  may opt in to `[sandbox]`, which puts `sandbox_exec` on the worker roster: a
+  shell command run in an unprivileged bubblewrap jail with the host's tools
+  read-only, project `source` at /src and `work` at /work, and no network
+  namespace. The allowlist (not a mask) leaves the operator's home and keys
+  absent by construction; the missing network keeps `http_request` the one exit.
 - **Todos** survive wake-ups (the model's own scratchpad), so a serial chain
   (find injection → get credentials → move sideways) dispatches one step at a
   time, never in parallel. Parallel intents are for genuinely independent
