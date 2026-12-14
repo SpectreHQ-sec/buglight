@@ -183,18 +183,17 @@ graph write ──> debounced wake ──> planner round
   only parsed names come back, so the fixed path is never an exfil channel. A
   run of probes that never reach the wire trips a backstop
   (`DEAD_PROBES`) so a hostname sweep cannot grind to the turn cap one dead
-  guess at a time. For compute it has `crypto` (one op-dispatch tool: sign and
-  inspect JWS/JWE, generate keys, convert JWK/PEM, encode, hash) - pure local
-  maths on the already-present `cryptography`, no network and no side effect, so
-  a protocol target that mandates a signed client attestation, DPoP or encrypted
-  request object can be *executed*, not just described. New compute capability
-  is a new `op`, never a new tool: the schema cost is paid once. For open-ended
-  host compute - `jq`, `openssl`, building or reading an OSS checkout - a project
-  may opt in to `[sandbox]`, which puts `sandbox_exec` on the worker roster: a
-  shell command run in an unprivileged bubblewrap jail with the host's tools
-  read-only, project `source` at /src and `work` at /work, and no network
-  namespace. The allowlist (not a mask) leaves the operator's home and keys
-  absent by construction; the missing network keeps `http_request` the one exit.
+  guess at a time. For compute - signing a client attestation, DPoP proof, JWE
+  request object or an EIP-712 payload a protocol target mandates, `jq` over a
+  captured corpus, building or reading an OSS checkout - a project opts in to
+  `[sandbox]`, which puts `sandbox_exec` on the worker roster: a shell command
+  run in an unprivileged bubblewrap jail reaching the host's own tools
+  (`openssl`, `python`, ...) read-only, project `source` at /src and `work` at
+  /work, and no network namespace. The allowlist (not a mask) leaves the
+  operator's home and keys absent by construction; the missing network keeps
+  `http_request` the one exit. So a crypto-gated route is *executed*, not just
+  described - and a new capability is a tool the host already has, not a new
+  tool schema buglight must carry.
 - **Todos** survive wake-ups (the model's own scratchpad), so a serial chain
   (find injection → get credentials → move sideways) dispatches one step at a
   time, never in parallel. Parallel intents are for genuinely independent

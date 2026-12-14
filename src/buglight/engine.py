@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from . import crypto, ct, prompts, queries, sandbox, untrusted
+from . import ct, prompts, queries, sandbox, untrusted
 from .compactor import Compactor
 from .egress import BODY_LIMIT, Egress, IdentityUnknown, ScopeViolation, exchange_digest
 from .graph import Store
@@ -626,7 +626,6 @@ class Engine:
                 "http_probe",
                 "dns_resolve",
                 "ct_subdomains",
-                "crypto",
                 "sandbox_exec",
                 "graph_brief",
                 "traffic_get",
@@ -675,8 +674,6 @@ class Engine:
             return self._dns_resolve(args.get("hosts"))
         if tc.name == "ct_subdomains":
             return self._ct_subdomains(args.get("domain"))
-        if tc.name == "crypto":
-            return crypto.run(args)
         if tc.name == "sandbox_exec":
             return self._sandbox_exec(args.get("command"))
         if tc.name == "graph_brief":
