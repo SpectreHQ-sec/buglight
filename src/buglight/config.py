@@ -302,7 +302,10 @@ PROJECT_TEMPLATE = """\
 # tz = "Europe/Warsaw"              # IANA zone for stored timestamps; unset = system
 
 # [sandbox]                         # a no-network bwrap shell for host tooling
-# enabled = true                    # clones in <project>/source, scratch in work
+# Opt-in. Gives the worker sandbox_exec: run jq, openssl, crypto, or build and
+# read a source checkout in a bubblewrap jail with no network. Source mounts at
+# <project>/source, scratch at <project>/work.
+# enabled = false                   # flip to true to turn the sandbox on
 #
 # Which models run (planner, worker, tool filter) is a dial, not an account:
 # set it in config/run.toml, not here.

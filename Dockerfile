@@ -22,9 +22,18 @@ RUN pip install --no-cache-dir build \
 FROM python:3.12-slim-bookworm AS runtime
 # ca-certificates: egress and model/API calls go out over HTTPS and the slim
 # base ships none. curl_cffi and cryptography ride in as self-contained
-# manylinux wheels, so nothing else is needed.
+# manylinux wheels. bubblewrap + the host tools below back sandbox_exec: the
+# sandbox reaches the image's own tooling, so the image is its "host" - without
+# these the no-net lane has nothing to run. (Running the sandbox inside this
+# container needs docker run --privileged; see the README. On a pip host it
+# needs no such flag.)
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates \
+ && apt-get install -y --no-install-recommends \
+      ca-certificates \
+      bubblewrap \
+      jq \
+      ripgrep \
+      openssl \
  && rm -rf /var/lib/apt/lists/*
 # Global config and secrets are read from BUGLIGHT_CONFIG (buglight's own
 # override; it does not honor XDG), so mount the host config.toml at
@@ -38,6 +47,10 @@ COPY --from=builder /dist/*.whl /tmp/
 # Install with the serve extras (FastAPI, uvicorn, MCP). The wheel carries the
 # prebuilt UI, so there is no Node in this stage.
 RUN pip install --no-cache-dir "$(ls /tmp/*.whl)[serve]" && rm -f /tmp/*.whl
+# Crypto beyond openssl for sandbox_exec: JOSE (JWT/JWE) and Ethereum signing
+# (EIP-191/712), so a crypto-gated target is reachable from the sandbox inside
+# the container too. Imported read-only in the bwrap jail via /usr.
+RUN pip install --no-cache-dir pyjwt jwcrypto eth-account
 USER buglight
 WORKDIR /data
 VOLUME ["/config", "/data"]
