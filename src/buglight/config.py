@@ -242,9 +242,15 @@ GLOBAL_TEMPLATE = """\
 [workspace]
 root = "~/bugbounty"                # projects are folders under here
 
-# [llm.default]                     # the model the planner and workers use
+# [llm.default]                     # the planner's model (and any role's default)
 # provider = "openai"
 # model = "gpt-5"
+# base_url = "https://api.openai.com/v1"
+# api_key = "..."
+
+# [llm.cheap]                       # a cheaper model for the bulk of worker runs;
+# provider = "openai"               # nicks are arbitrary - add as many as you like
+# model = "gpt-5-mini"              # and wire them to roles in run.toml
 # base_url = "https://api.openai.com/v1"
 # api_key = "..."
 

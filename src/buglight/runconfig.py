@@ -44,7 +44,7 @@ RUN_TEMPLATE = f"""\
 
 # planner = "default"     # [llm.<nick>] from the global roster, or a failover
 #                          # chain "main,backup" tried in order
-# worker = "default"       # the worker's model (own nick or chain)
+# worker = "default"       # the worker's model; e.g. a cheaper "cheap" nick, or a chain
 # tool_filter = "local"    # [llm.<nick>] that filters tool-output; unset = off
 # tool_filter_min_chars = 1500  # results below this ride unfiltered
 # workers = 2              # parallel workers per tour
