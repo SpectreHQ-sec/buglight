@@ -78,7 +78,7 @@ needs no further permission.
   <img src="docs/assets/findings-2.png" alt="" width="820">
 </p>
 
-## Surfaces
+## Getting started
 
 **CLI** - `buglight init|serve|run|report`. `run <project>` runs the engine in
 the foreground (the same engine as `serve`); `report` renders or exports the
