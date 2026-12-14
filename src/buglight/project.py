@@ -46,6 +46,16 @@ note = "replace with the program's in-scope assets"
 # value = "https://{host}/admin"
 # in_scope = false
 # note = "explicitly out of the program"
+
+# [[rule]]
+# kind = "ip"
+# value = "203.0.113.10"
+# note = "a specific in-scope address"
+
+# [[rule]]
+# kind = "regex"
+# value = '^https://[a-z0-9-]+\\.{host}/api/'
+# note = "regex over the full URL; a literal string keeps the backslashes"
 """
 
 
