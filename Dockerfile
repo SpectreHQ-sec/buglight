@@ -26,10 +26,11 @@ FROM python:3.12-slim-bookworm AS runtime
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates \
  && rm -rf /var/lib/apt/lists/*
-# Global config and secrets resolve under XDG_CONFIG_HOME (config.toml at
-# /config/buglight/); the workspace, one folder per engagement, lives at /data.
+# Global config and secrets are read from BUGLIGHT_CONFIG (buglight's own
+# override; it does not honor XDG), so mount the host config.toml at
+# /config/config.toml. The workspace, one folder per engagement, lives at /data.
 # Both are mounted by the operator.
-ENV XDG_CONFIG_HOME=/config
+ENV BUGLIGHT_CONFIG=/config/config.toml
 RUN useradd --create-home --uid 10001 buglight \
  && mkdir -p /config /data \
  && chown -R buglight:buglight /config /data
