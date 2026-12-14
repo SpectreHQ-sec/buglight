@@ -1,0 +1,37 @@
+# Example scope - copy to <workspace>/<project>/config/scope.toml.
+# This file is the consent. Exclusions (in_scope = false) are checked first and
+# win; then inclusions; a target matching no rule is out of scope by default.
+# kind: domain | wildcard | url | ip | regex
+
+[[rule]]
+kind = "domain"
+value = "api.acme.test"
+note = "a single in-scope host (exact match)"
+
+[[rule]]
+kind = "wildcard"
+value = "*.acme.test"
+note = "all subdomains"
+
+[[rule]]
+kind = "url"
+value = "https://acme.test/healthz"
+note = "a specific path"
+
+[[rule]]
+kind = "ip"
+value = "203.0.113.10"
+note = "an in-scope address"
+
+# Regex matches the full URL. Use a literal (single-quoted) string so the
+# backslashes are not read as TOML escapes.
+[[rule]]
+kind = "regex"
+value = '^https://[a-z0-9-]+\.acme\.test/api/'
+note = "any api path on an acme.test subdomain"
+
+[[rule]]
+kind = "wildcard"
+value = "*.internal.acme.test"
+in_scope = false
+note = "explicitly out of scope - this exclusion overrides the inclusions above"

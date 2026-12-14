@@ -1,0 +1,18 @@
+# Example project config - copy to <workspace>/<project>/config/config.toml.
+# No secrets here: this only references global accounts by nick. Deny-by-default
+# - a kind this file does not list is a kind the project may not use.
+
+[access]
+identities = ["acme-user-a", "acme-user-b"]  # nicks into the global [identity.*]
+mailboxes = ["acme-imap"]                    # nicks into the global [mailbox.*]
+oast = ["default"]                           # nicks into the global [oast.*]
+
+[egress]
+proxy = "res1"                       # nick into the global [proxy.*]; "" = direct
+
+[egress.headers]                     # rides on EVERY request (not a secret)
+User-Agent = "hackerone/yourname"    # researcher identification the program asks for
+X-HackerOne-Research = "yourname"    # a program-specific header, as an example
+
+[project]
+tz = "Europe/Warsaw"                 # IANA zone for stored timestamps; unset = system

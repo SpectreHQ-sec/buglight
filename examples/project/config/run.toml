@@ -1,0 +1,16 @@
+# Example run config - copy to <workspace>/<project>/config/run.toml.
+# The engine dial. No secrets: a model is a nick into the global roster. A CLI
+# flag to `buglight run` overrides the matching value here. The values below
+# are the defaults, shown filled in so the options are visible.
+
+planner = "default"             # [llm.<nick>], or a failover chain "default,backup"
+worker = "default,backup"       # worker model; a chain is tried in order
+tool_filter = "local"           # [llm.<nick>] that trims noisy tool output; "" = off
+tool_filter_min_chars = 1500    # results shorter than this ride unfiltered
+workers = 2                     # parallel workers per tour
+noise = "balanced"              # governor: stealth | quiet | balanced | aggressive
+budget_tokens = 400000          # token ceiling per tour
+turns = 24                      # turn ceiling per intent
+intent_seconds = 1800.0         # wall-clock seconds per intent; 0 disables
+patrol_seconds = 600.0          # seconds between planner rounds when nothing changed
+llm_trace = true                # keep the exchange text in llm_call.trace

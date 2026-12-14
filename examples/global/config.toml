@@ -1,0 +1,68 @@
+# Example global config - copy to ~/.config/buglight/config.toml (or the path
+# in BUGLIGHT_CONFIG) and fill in your own accounts and keys. Keep the real file
+# 0600. Everything below is a placeholder, not a working credential.
+
+[workspace]
+root = "~/bugbounty"                 # projects are folders under here
+
+# --- Model roster -----------------------------------------------------------
+# run.toml picks which of these the planner, worker and tool filter use, by
+# nick. A role can also name a failover chain, e.g. "default,backup".
+
+[llm.default]
+provider = "openai"                  # any OpenAI-compatible provider
+model = "gpt-5"
+base_url = "https://api.openai.com/v1"
+api_key = "REPLACE_ME"
+
+[llm.backup]                         # failover target for a chain "default,backup"
+provider = "openai"
+model = "gpt-5-mini"
+base_url = "https://api.openai.com/v1"
+api_key = "REPLACE_ME"
+
+[llm.local]                          # a local, OpenAI-compatible model (Ollama,
+model = "qwen3:8b"                   # vLLM, ...); handy as the tool-output filter
+base_url = "http://127.0.0.1:11434/v1"
+
+# --- Identities -------------------------------------------------------------
+# The agent names a nick (identity: "acme-user-a"); it never sees the secret.
+# The egress injects the credential. kind: bearer | basic | cookie | api | form
+
+[identity.acme-user-a]
+kind = "bearer"                      # a bearer token sent as Authorization
+password = "REPLACE_ME"              # the token value
+email = "acme-a@example.test"        # where this identity's mail arrives
+mailbox = "acme-imap"               # which [mailbox.<nick>] reads it
+
+[identity.acme-user-b]
+kind = "form"                        # a login form posted by the egress
+login = "acme-b@example.test"
+password = "REPLACE_ME"
+
+# --- Mailbox ----------------------------------------------------------------
+# IMAP behind an identity's mail, for email-verified flows (signup, reset).
+
+[mailbox.acme-imap]
+host = "imap.example.test"
+port = 993
+user = "acme-a@example.test"
+password = "REPLACE_ME"
+folder = "INBOX"
+ssl = true
+
+# --- OAST -------------------------------------------------------------------
+# Out-of-band interaction for blind SSRF / XXE / RCE. A missing [oast.*] uses
+# the public oast.pro with zero setup.
+
+[oast.default]
+url = "https://oast.pro"
+# token = "REPLACE_ME"               # only for your own interactsh server
+
+# --- Egress proxy -----------------------------------------------------------
+# A non-datacenter IP for a WAF that blocks datacenter ranges. A project opts
+# in with egress.proxy = "res1" in its config.toml.
+
+[proxy.res1]
+url = "http://user:REPLACE_ME@proxy.example.test:8080"
+# socks5://user:pass@host:1080 also works (needs httpx[socks])
