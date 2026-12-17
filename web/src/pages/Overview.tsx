@@ -179,7 +179,7 @@ export default function OverviewPage() {
               <tbody>
                 {ov.findings.map((f) => (
                   <tr key={f.id} className="clickable"
-                      onClick={() => navigate(`findings?node=${f.id}`)}>
+                      onClick={() => navigate(`/p/${project}/findings?node=${f.id}`)}>
                     <td><span className={`badge badge-${f.severity ?? "none"}`}>{f.severity ?? "-"}</span></td>
                     <td>{f.title}</td>
                     <td>{f.class}</td>
