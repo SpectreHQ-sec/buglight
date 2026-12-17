@@ -366,7 +366,8 @@ p.dim { font-style: italic; font-size: 12.5px; }
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  overflow: hidden;
+  overflow-x: auto;              /* a table wider than its container scrolls here;
+                                    overflow:hidden silently clipped the right columns */
   box-shadow: var(--shadow-card);
 }
 table {
@@ -405,8 +406,8 @@ th:last-child, td:last-child { padding-right: 16px; }
 /* numeric columns align right on the decimal and read as a column of figures */
 th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 
-/* long unbroken values (urls, keys) wrap instead of forcing the table past its
-   container, where overflow:hidden would clip the rows and any expanded detail */
+/* long unbroken values (urls, keys) wrap instead of forcing the table wider
+   than its container and raising a horizontal scrollbar for one long cell */
 td code { overflow-wrap: anywhere; }
 
 /* ---- filters ---- */
