@@ -160,16 +160,31 @@ def render_finding(store: Store, finding_id: int) -> str:
         lines.append(f"- **proof basis** {basis}")
         lines.append("")
 
-    # -- the chain: how this finding came to be.
+    # -- the chain: how this finding came to be. A composite says so up front
+    # and prints its links in chain order; an ordinary finding lists its
+    # lineage. Either way the score above is the end state, not a sum.
     parents = store.db.execute(
         "SELECT n.id, n.kind, n.payload FROM node n JOIN edge e ON e.src_id=n.id "
         "WHERE e.dst_id=? ORDER BY n.id",
         (finding_id,),
     ).fetchall()
-    if parents:
-        lines.append("## Chain")
-        lines.append("")
-        for par in parents:
+    chain_order = p.get("chain") or []
+    if parents or chain_order:
+        by_id = {int(par["id"]): par for par in parents}
+        ordered = [by_id[i] for i in chain_order if i in by_id]
+        ordered += [par for par in parents if int(par["id"]) not in set(chain_order)]
+        if p.get("composite"):
+            lines.append("## Composite chain")
+            lines.append("")
+            links = " -> ".join(f"#{i}" for i in chain_order) or "(links)"
+            lines.append(
+                f"This finding is a chain: {links} compose into the impact above."
+            )
+            lines.append("")
+        else:
+            lines.append("## Chain")
+            lines.append("")
+        for par in ordered:
             pp = json.loads(par["payload"])
             text = pp.get("summary") or pp.get("title") or pp.get("text") or ""
             lines.append(
@@ -234,9 +249,15 @@ def render_engagement(store: Store, project_name: str) -> str:
                 score = f" - CVSS {s.score:.1f} ({s.severity})"
             except cvss.CvssError:
                 score = " - vector unparseable"
+        chain = fp.get("chain") or []
+        tag = (
+            " - chain of " + "+".join(f"#{i}" for i in chain)
+            if fp.get("composite") and chain
+            else ""
+        )
         lines.append(
             f"- **#{f['id']}** {fp.get('title', '')}{score} "
-            f"[{fp.get('verification', 'unverified')}]"
+            f"[{fp.get('verification', 'unverified')}]{tag}"
         )
     lines.append("")
 

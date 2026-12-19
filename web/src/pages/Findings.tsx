@@ -125,7 +125,18 @@ export default function Findings() {
                     <td>
                       <span className={`badge badge-${f.severity ?? "none"}`}>{f.severity ?? "-"}</span>
                     </td>
-                    <td>{f.title}</td>
+                    <td>
+                      {f.title}
+                      {f.composite && (
+                        <span
+                          className="badge badge-blue small"
+                          title={`chain of ${f.chain.map((i) => `#${i}`).join(" + ")}`}
+                          style={{ marginLeft: 6 }}
+                        >
+                          chain
+                        </span>
+                      )}
+                    </td>
                     <td>{f.class}</td>
                     <td className="num">{f.cvss_score ?? "-"}</td>
                     <td>

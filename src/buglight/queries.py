@@ -304,12 +304,13 @@ def overview(
             "cvss_score": r["cvss_score"],
             "verification": r["verification"] or "unverified",
             "triage": r["triage"] or "confirmed",
+            "composite": bool(r["composite"]),
             "state": r["state"],
             "created_at": _localts(r["created_at"]),
         }
         for r in db.execute(
             "SELECT id, title, class, severity, cvss_score, verification, "
-            "triage, state, created_at FROM finding ORDER BY "
+            "triage, composite, state, created_at FROM finding ORDER BY "
             "CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 "
             "WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, id"
         )
@@ -446,7 +447,7 @@ def findings(store: Store, state: str = "") -> list[dict]:
     sql = (
         "SELECT id, title, class, severity, cvss_vector, cvss_score, "
         "confidence, proof_basis, verification, verification_level, "
-        "triage, state, created_at FROM finding"
+        "triage, composite, chain, state, created_at FROM finding"
     )
     params: tuple = ()
     if state:
@@ -469,6 +470,8 @@ def findings(store: Store, state: str = "") -> list[dict]:
             "verification": r["verification"] or "unverified",
             "verification_level": r["verification_level"],
             "triage": r["triage"] or "confirmed",
+            "composite": bool(r["composite"]),
+            "chain": json.loads(r["chain"]) if r["chain"] else [],
             "state": r["state"],
             "created_at": _localts(r["created_at"]),
         }

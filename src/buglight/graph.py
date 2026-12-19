@@ -485,8 +485,19 @@ class Store:
         asset_ids: list[int] | None = None,
         parent_ids: list[int] | None = None,
         force_register: bool = False,
+        chain_of: list[int] | None = None,
     ) -> int:
         """A triggered, evidenced vulnerability. Refuses duplicates and blanks.
+
+        ``chain_of`` turns the finding into a composite: a proven chain whose
+        links (two or more already-recorded findings/facts) compose into one
+        higher-impact defect. A chain is composed of proven links, not
+        invented, so each link must be a confirmed finding or fact; and the
+        composite still earns its verification the same way any finding does -
+        from its own end-to-end evidence, checked quote by quote. The CVSS
+        vector is the chained end state, never a sum of the parts. The chain
+        set folds into the dedup fingerprint, so two distinct chains do not
+        collide while the same chain re-reported extends instead of forking.
 
         The score is computed from the vector, never taken from the caller: a
         vector and a score that disagree is worse than no score. Duplicate
@@ -506,6 +517,26 @@ class Store:
                 "a finding needs evidence; suspicion without a trigger is a fact "
                 "with source=inference"
             )
+        chain_ids = [int(x) for x in (chain_of or [])]
+        if chain_of is not None:
+            if len(chain_ids) < 2:
+                raise StoreError(
+                    "a chain needs at least two proven links in chain_of; one link "
+                    "is just that finding"
+                )
+            for cid in chain_ids:
+                row = self.db.execute(
+                    "SELECT kind, state FROM node WHERE id=?", (cid,)
+                ).fetchone()
+                if (
+                    row is None
+                    or row["kind"] not in ("finding", "fact")
+                    or row["state"] != "confirmed"
+                ):
+                    raise StoreError(
+                        f"chain link #{cid} must be a confirmed finding or fact: a "
+                        "chain composes proven links, it does not invent them"
+                    )
         _check_evidence(self.db, evidence)
         verification, vnote = verify_quotes(
             self.db, evidence, self.path.parent / "blobs"
@@ -523,10 +554,16 @@ class Store:
             severity = scored.severity
             score = scored.score
         fingerprint = self._finding_fingerprint(vuln_class, title, detail, asset_ids)
+        if chain_ids:
+            # the identity of a composite is its chain, not its title or route:
+            # two distinct chains must not read as the same defect.
+            fingerprint += "|chain:" + ",".join(str(x) for x in sorted(chain_ids))
         if not force_register:
-            dup = self._duplicate_finding(title, vuln_class, asset_ids) or (
-                self._fingerprint_duplicate(fingerprint)
-            )
+            # a composite dedups on its chain fingerprint alone - a shared title
+            # or anchor across two different chains is not the same defect.
+            dup = self._fingerprint_duplicate(fingerprint)
+            if not chain_ids:
+                dup = self._duplicate_finding(title, vuln_class, asset_ids) or dup
             if dup:
                 raise StoreError(
                     f"same defect already recorded as finding {dup}; extend its "
@@ -553,10 +590,14 @@ class Store:
             payload["impact"] = impact
         if proof_basis:
             payload["proof_basis"] = proof_basis
+        if chain_ids:
+            payload["composite"] = True
+            payload["chain"] = chain_ids
         fid = self.add_node("finding", "confirmed", payload)
         if intent_id is not None:
             self.add_edge(intent_id, fid, "yields")
-        for pid in parent_ids or []:
+        # chain links are lineage too: a composite is derived from each link.
+        for pid in list(parent_ids or []) + chain_ids:
             self.add_edge(pid, fid, "derived_from")
         if asset_ids:
             self.anchor(fid, asset_ids)

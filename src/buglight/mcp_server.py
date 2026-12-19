@@ -333,6 +333,26 @@ def create_server(root: Path | None = None, only: str | None = None):
         return _write(project, "finding_update", locals())
 
     @server.tool()
+    def finding_compose(
+        project: str,
+        title: str,
+        vuln_class: str,
+        chain_of: list[int],
+        evidence: list[dict],
+        cvss_vector: str = "",
+        detail: str = "",
+        impact: str = "",
+        proof_basis: str = "",
+        asset_ids: list[int] | None = None,
+        intent_id: int | None = None,
+        force_register: bool = False,
+    ) -> dict:
+        """Proven chain: two or more recorded findings/facts (chain_of, in order)
+        composed into one higher-impact finding. Same evidence rule as
+        finding_report; cvss_vector is the chained end state, never a sum."""
+        return _write(project, "finding_compose", {**locals(), "class": vuln_class})
+
+    @server.tool()
     def finding_triage(
         project: str, finding_id: int, triage: str, reason: str = ""
     ) -> dict:
