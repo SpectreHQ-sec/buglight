@@ -375,6 +375,10 @@ SELECT id,
        json_extract(payload, '$.verification') AS verification,
        json_extract(payload, '$.verification_level') AS verification_level,
        json_extract(payload, '$.triage')       AS triage,
+       -- a composite finding is a proven chain: its links compose into one
+       -- higher-impact defect, scored from the chained end state.
+       json_extract(payload, '$.composite')     AS composite,
+       json_extract(payload, '$.chain')         AS chain,
        state, payload, created_at, completed_at
 FROM node WHERE kind = 'finding';
 

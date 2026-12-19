@@ -36,6 +36,7 @@ PLANNER_TOOLS = {
     "fact_record",
     "finding_report",
     "finding_update",
+    "finding_compose",
     "coverage_record",
     "asset_record",
     "ask_operator",
@@ -50,6 +51,7 @@ WORKER_TOOLS = {
     "fact_record",
     "finding_report",
     "finding_update",
+    "finding_compose",
     "coverage_record",
     "asset_record",
     "ask_operator",
@@ -488,6 +490,36 @@ def finding_report(ctx: WriteContext, args: dict) -> dict:
     return {"id": fid}
 
 
+def finding_compose(ctx: WriteContext, args: dict) -> dict:
+    """A proven chain: links already recorded compose into one higher-impact
+    finding. The gate is the finding gate plus a constituent check - the
+    store refuses a chain shorter than two links or one whose links are not
+    confirmed findings/facts, and the composite still needs its own
+    end-to-end evidence."""
+    _fence(ctx)
+    _need(args, "title", "class", "evidence", "chain_of")
+    intent_id = _as_int(args, "intent_id") or ctx.intent_id
+    try:
+        fid = ctx.store.report_finding(
+            intent_id,
+            args["title"],
+            args["class"],
+            evidence=args["evidence"],
+            cvss_vector=args.get("cvss_vector", ""),
+            detail=args.get("detail", ""),
+            impact=args.get("impact", ""),
+            proof_basis=args.get("proof_basis", ""),
+            asset_ids=_int_list(args, "asset_ids"),
+            parent_ids=_int_list(args, "parent_ids"),
+            force_register=bool(args.get("force_register")),
+            chain_of=_int_list(args, "chain_of"),
+        )
+    except StoreError as exc:
+        raise ToolRefused(str(exc)) from exc
+    ctx.note("writeback", f"chain composed: {args['title']}", node_id=fid)
+    return {"id": fid}
+
+
 def finding_update(ctx: WriteContext, args: dict) -> dict:
     """Extend an existing finding - more evidence, more detail. A duplicate
     report is refused precisely so this is how repeats land."""
@@ -821,6 +853,7 @@ HANDLERS = {
     "fact_record": fact_record,
     "finding_report": finding_report,
     "finding_update": finding_update,
+    "finding_compose": finding_compose,
     "finding_triage": finding_triage,
     "retest_start": retest_start,
     "retest_verdict": retest_verdict,
@@ -991,6 +1024,31 @@ SCHEMAS: dict[str, tuple[str, dict]] = {
                 "proof_basis": _STR,
             },
             ["finding_id"],
+        ),
+    ),
+    "finding_compose": (
+        "Proven chain: two or more recorded findings/facts composed into one "
+        "higher-impact finding. Same evidence rule as finding_report - its own "
+        "end-to-end proof. cvss_vector is the chained end state, never a sum.",
+        _obj(
+            {
+                "title": _STR,
+                "class": _STR,
+                "chain_of": {
+                    **_INTS,
+                    "description": "confirmed finding/fact ids, in chain order; "
+                    "at least two",
+                },
+                "evidence": _EVIDENCE,
+                "cvss_vector": _STR,
+                "detail": _STR,
+                "impact": _STR,
+                "proof_basis": _STR,
+                "asset_ids": _INTS,
+                "intent_id": _INT,
+                "force_register": _BOOL,
+            },
+            ["title", "class", "chain_of", "evidence"],
         ),
     ),
     "finding_triage": (

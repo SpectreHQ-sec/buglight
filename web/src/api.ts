@@ -41,6 +41,8 @@ export interface FindingSummary {
   proof_basis: string | null;
   verification: string;
   verification_level: number | null;
+  composite: boolean;
+  chain: number[];
   state: string;
   triage: string;
   created_at: string;

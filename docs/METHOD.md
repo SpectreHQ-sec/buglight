@@ -96,6 +96,22 @@ ours are `node`/`edge`/`anchor`/`coverage` and "buglight").
   payloads returned other-tenant rows"). Mechanism firing while a downstream
   control blocks the goal is a hardening note, not a finding. *(Carry as the
   finding gate text - this is the standard, not scaffolding.)**
+- **Composite findings (chains):** the pros do not find criticals, they compose
+  them - a low-impact oracle feeding a bypass, a leak feeding a pivot. A chain is
+  a first-class finding (`finding_compose`, payload `composite`/`chain`), not a
+  flat note: it links two or more already-confirmed findings/facts by
+  `derived_from` edges and scores from the *chained end state* (one CVSS vector,
+  never a sum of the parts). The crux is that it earns verification the same way
+  any finding does - from the composite's own end-to-end evidence, checked quote
+  by quote - so a plausible-but-unproven chain is a planner hypothesis
+  (dispatched as an intent to prove), never a stamped finding. The dedup
+  fingerprint folds in the chain set: two distinct chains do not collide, the
+  same chain re-reported extends. The planner proposes chains in its normal round
+  over the confirmed findings it already sees; the worker that proves one records
+  it. *(Carry - this is the "manufacture the critical from the smalls" control,
+  enforced in the store like every other finding gate. Trim: a dedicated
+  frontier-cooling synthesis pass with its own trigger - the normal round plus
+  the method text is enough; add the scheduled pass if chains go unproposed.)**
 
 ## 4. Budgets + endgame (carry, simplified)
 

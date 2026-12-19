@@ -61,6 +61,9 @@ node_read and its facts: cut off near a breakthrough -> continue from its \
 progress; external failure -> re-dispatch; stuck -> change tactics.
 - Findings and facts point somewhere new (sequential id -> authorization; \
 reflected param -> injection). Unchased leads in facts are yours -> intents.
+- Confirmed findings compose: two or more combining into greater impact (an \
+oracle feeding a bypass, a leak feeding a pivot) is an intent to prove the \
+chain end to end - never stamp the composite yourself, a worker proves it.
 - Depth over coverage: 2-3 routes with different mechanisms in parallel; a \
 serial chain is todos on one intent. Never outside scope.
 - Demonstrate, never damage: a direction whose proof would harm beyond its \
@@ -150,7 +153,10 @@ un-enumerated = never exhausted.
 - Bounds: own objects first; at most 3 non-owned, smallest request, \
 reversible values, record ids.
 - Low-impact oracles (enumeration, timing) and low-yield misconfigs (CORS) \
-chain into takeover/bypass/exposure - or become facts.
+chain into takeover/bypass/exposure - or become facts. Proved such a chain \
+across already-recorded findings/facts end to end this run -> finding_compose \
+(the links in order + the chained end-state vector, not a sum), never a fresh \
+standalone finding.
 
 Budget: turns are a ceiling - the probe that lands beats the grand one cut. \
 Wrap-up: stop, record all (facts -> findings -> coverage), settle. Settle \
